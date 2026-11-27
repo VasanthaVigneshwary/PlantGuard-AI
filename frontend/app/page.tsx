@@ -22,12 +22,14 @@ import {
   Calculator,
   Camera,
   ChartNoAxesColumnIncreasing,
+  Check,
   CircleAlert,
   Dna,
   ImagePlus,
   Info,
   Leaf,
   LoaderCircle,
+  MessageCircle,
   RotateCcw,
   Search,
   Send,
@@ -312,16 +314,16 @@ const translations: Record<Language, Record<string, string>> = {
     modelClasses: "Model Classes",
     digitalAssistance: "Digital Assistance",
     simpleProcess: "Simple Process",
-    howItWorksIntro: "From image upload to useful plant health guidance in three simple steps.",
+    howItWorksIntro: "A simple review flow: upload a leaf, inspect candidate classes, then consult source-backed information where available.",
     step01: "STEP 01",
     step02: "STEP 02",
     step03: "STEP 03",
     howUploadDescription: "Upload a clear image of a plant leaf using the Plant Guard AI disease detector.",
     howProcessingDescription: "The image is processed by the FastAPI backend and analyzed using a trained deep learning model.",
-    howGuidanceDescription: "View the predicted disease, confidence score, symptoms, recommended action and prevention tips.",
+    howGuidanceDescription: "Review the candidate result and any agricultural information that passes source verification.",
     featureRecognition: "Deep learning based plant disease prediction.",
     featureConfidence: "Review the raw model score. It is not a calibrated probability.",
-    featureGuidance: "View symptoms, treatment actions and prevention tips.",
+    featureGuidance: "Verified agricultural information is shown only when supported by a trusted source.",
     featureAssistant: "Ask basic questions about plant health using the assistant.",
     healthierPlants: "Technology for healthier plants",
     projectIntro: "Plant Guard AI is a student mini-project that demonstrates how artificial intelligence and deep learning can assist with plant disease identification.",
@@ -330,14 +332,14 @@ const translations: Record<Language, Record<string, string>> = {
     platformDescription: "An AI-assisted plant health platform designed to make disease identification easier and more accessible.",
     featureDiseaseDetection: "AI-Powered Disease Detection",
     featureDiseaseDetectionText: "Identifies possible plant diseases from uploaded leaf images.",
-    featureConfidenceResults: "Confidence-Based Results",
-    featureConfidenceResultsText: "Displays the AI prediction along with its confidence score.",
+    featureConfidenceResults: "Raw Model Score",
+    featureConfidenceResultsText: "Shows the model score and labels it as uncalibrated.",
     featureInfoSymptoms: "Disease Information and Symptoms",
-    featureInfoSymptomsText: "Provides useful information about detected conditions and symptoms.",
+    featureInfoSymptomsText: "Shows database entries only when their source meets the verification rules.",
     featureTreatmentPrevention: "Treatment and Prevention Guidance",
     featureTreatmentPreventionText: "Displays agricultural guidance only when its source meets the verification rules.",
     featureTreatmentCalculator: "Treatment Calculator",
-    featureTreatmentCalculatorText: "Estimates treatment quantity based on affected area and the agricultural application rate.",
+    featureTreatmentCalculatorText: "Calculates an estimate only when a matching verified application rate exists.",
     readyCheckPlant: "Ready to check your plant?",
     ctaDescription: "Upload a plant leaf image and explore what Plant Guard AI can detect.",
     footerSummary: "AI-assisted plant disease screening and plant-care information.",
@@ -496,16 +498,16 @@ const translations: Record<Language, Record<string, string>> = {
     modelClasses: "மாதிரி வகைகள்",
     digitalAssistance: "டிஜிட்டல் உதவி",
     simpleProcess: "எளிய செயல்முறை",
-    howItWorksIntro: "படத்தைப் பதிவேற்றி, மூன்று எளிய படிகளில் பயனுள்ள தாவர ஆரோக்கிய வழிகாட்டலைப் பெறுங்கள்.",
+    howItWorksIntro: "இலையைப் பதிவேற்றி, மாதிரி வகைகளைப் பாருங்கள்; ஆதாரம் கிடைத்தால் சரிபார்க்கப்பட்ட தகவலைப் படியுங்கள்.",
     step01: "படி 01",
     step02: "படி 02",
     step03: "படி 03",
     howUploadDescription: "Plant Guard AI நோய் கண்டறிதல் கருவியைப் பயன்படுத்தி, தாவர இலைப் படத்தை தெளிவாக பதிவேற்றவும்.",
     howProcessingDescription: "இலை படம் FastAPI பின்தளத்தால் செயலாக்கப்பட்டு, பயிற்சி பெற்ற ஆழ்ந்த கற்றல் மாதிரியால் பகுப்பாய்வு செய்யப்படுகிறது.",
-    howGuidanceDescription: "கணிக்கப்பட்ட நோய், நம்பகத்தன்மை மதிப்பெண், அறிகுறிகள், பரிந்துரைக்கப்பட்ட நடவடிக்கை மற்றும் தடுப்பு குறிப்புகளைப் பாருங்கள்.",
+    howGuidanceDescription: "மாதிரி கணித்த முடிவையும், ஆதாரச் சரிபார்ப்பைத் தாண்டிய வேளாண் தகவலையும் பாருங்கள்.",
     featureRecognition: "ஆழ்ந்த கற்றல் அடிப்படையிலான தாவர நோய் கணிப்பு.",
     featureConfidence: "மூல மாதிரி மதிப்பைப் பாருங்கள். இது அளவுத்திருத்தப்பட்ட நிகழ்தகவு அல்ல.",
-    featureGuidance: "அறிகுறிகள், சிகிச்சை நடவடிக்கைகள் மற்றும் தடுப்பு குறிப்புகளைப் பாருங்கள்.",
+    featureGuidance: "நம்பகமான ஆதாரம் உள்ளபோது மட்டுமே சரிபார்க்கப்பட்ட வேளாண் தகவல் காட்டப்படும்.",
     featureAssistant: "உதவியாளரைப் பயன்படுத்தி தாவர ஆரோக்கியம் பற்றிய அடிப்படை கேள்விகளைக் கேளுங்கள்.",
     healthierPlants: "ஆரோக்கியமான தாவரங்களுக்கான தொழில்நுட்பம்",
     projectIntro: "Plant Guard AI என்பது தாவர நோய் கண்டறிதலில் AI மற்றும் ஆழ்ந்த கற்றல் எவ்வாறு உதவ முடியும் என்பதை விளக்கும் ஒரு மாணவர் சிறிய திட்டம்.",
@@ -514,14 +516,14 @@ const translations: Record<Language, Record<string, string>> = {
     platformDescription: "தாவர நோய் கண்டறிதலை எளிதாகவும் அணுகக்கூடியதாகவும் மாற்றும் AI-உதவி தாவர ஆரோக்கிய தளம்.",
     featureDiseaseDetection: "AI-உதவி நோய் கண்டறிதல்",
     featureDiseaseDetectionText: "பதிவேற்றப்பட்ட இலைப் படங்களிலிருந்து சாத்தியமான தாவர நோய்களைக் கண்டறிகிறது.",
-    featureConfidenceResults: "நம்பகத்தன்மை அடிப்படையிலான முடிவுகள்",
-    featureConfidenceResultsText: "AI கணிப்பை அதன் நம்பகத்தன்மையுடன் 함께 காட்டுகிறது.",
+    featureConfidenceResults: "மூல மாதிரி மதிப்பு",
+    featureConfidenceResultsText: "அளவுத்திருத்தம் செய்யப்படாத மாதிரி மதிப்பைத் தெளிவாகக் காட்டுகிறது.",
     featureInfoSymptoms: "நோய் தகவல் மற்றும் அறிகுறிகள்",
-    featureInfoSymptomsText: "கண்டறியப்பட்ட நிலைகள் மற்றும் அறிகுறிகள் குறித்த பயனுள்ள தகவல்களை வழங்குகிறது.",
+    featureInfoSymptomsText: "ஆதாரச் சரிபார்ப்பு விதிகளைப் பூர்த்தி செய்தால் மட்டுமே தரவுத்தளத் தகவல் காட்டப்படும்.",
     featureTreatmentPrevention: "சிகிச்சை மற்றும் தடுப்பு வழிகாட்டல்",
     featureTreatmentPreventionText: "சரிபார்ப்பு விதிகளைப் பூர்த்தி செய்யும் ஆதாரம் இருந்தால் மட்டுமே வேளாண் வழிகாட்டல் காட்டப்படும்.",
     featureTreatmentCalculator: "சிகிச்சை கால்குலேட்டர்",
-    featureTreatmentCalculatorText: "பாதிக்கப்பட்ட பகுதி மற்றும் விவசாய பயன்பாட்டு வீதத்தின் அடிப்படையில் சிகிச்சை அளவை மதிப்பிடுகிறது.",
+    featureTreatmentCalculatorText: "பொருந்தும் சரிபார்க்கப்பட்ட பயன்பாட்டு வீதம் இருந்தால் மட்டுமே மதிப்பீடு கணக்கிடப்படும்.",
     readyCheckPlant: "உங்கள் தாவரத்தைச் சரிபார்க்க வேண்டுமா?",
     ctaDescription: "ஒரு தாவர இலைப் படத்தை பதிவேற்றி, Plant Guard AI என்ன கண்டறிய முடியும் என்பதை ஆராயுங்கள்.",
     footerSummary: "AI உதவியுடன் தாவர நோய் அறிகுறிகளைப் பரிசோதித்து, தாவரப் பராமரிப்பு தகவலை வழங்குகிறது.",
@@ -762,6 +764,7 @@ export default function Home() {
 
   useEffect(() => {
     sessionStorage.setItem("plant-guard-language", language);
+    document.documentElement.lang = language === "ta" ? "ta" : "en";
   }, [language]);
 
   useEffect(() => {
@@ -1178,7 +1181,7 @@ export default function Home() {
         ]}
         actions={
           <>
-            <label className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm sm:flex">
+            <label className="pg-desktop-language items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm">
               <span className="text-xs uppercase tracking-wide text-slate-400">{t.languageLabel}</span>
 
               <select
@@ -1674,6 +1677,7 @@ export default function Home() {
 
               <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-md">
                 <div className="flex items-center gap-3">
+                  <BookOpen size={22} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
                   <h3 className="text-xl font-black">
                     {t.aboutCondition}
                   </h3>
@@ -1686,6 +1690,7 @@ export default function Home() {
 
               <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-md">
                 <div className="flex items-center gap-3">
+                  <Search size={22} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
                   <h3 className="text-xl font-black">
                     {t.commonSymptoms}
                   </h3>
@@ -1698,9 +1703,7 @@ export default function Home() {
                         key={index}
                         className="flex gap-3 text-slate-600"
                       >
-                        <span className="mt-1 text-green-600">
-                          ✓
-                        </span>
+                        <Check size={16} className="mt-1 shrink-0 text-green-600" aria-hidden="true" />
 
                         <span>
                           <strong>{symptom.name}</strong>
@@ -1716,6 +1719,7 @@ export default function Home() {
 
               <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-md">
                 <div className="flex items-center gap-3">
+                  <Dna size={22} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
                   <h3 className="text-xl font-black">
                     {t.possibleCauses}
                   </h3>
@@ -1738,6 +1742,7 @@ export default function Home() {
 
               <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-md">
                 <div className="flex items-center gap-3">
+                  <Stethoscope size={22} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
                   <h3 className="text-xl font-black">
                     {t.treatment}
                   </h3>
@@ -1802,6 +1807,7 @@ export default function Home() {
 
               <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-md">
                 <div className="flex items-center gap-3">
+                  <ShieldCheck size={22} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
                   <h3 className="text-xl font-black">
                     {t.preventionTips}
                   </h3>
@@ -1814,9 +1820,7 @@ export default function Home() {
                         key={index}
                         className="flex gap-3 text-slate-600"
                       >
-                        <span className="mt-1 text-green-600">
-                          ✓
-                        </span>
+                        <Check size={16} className="mt-1 shrink-0 text-green-600" aria-hidden="true" />
 
                         <span>
                           <strong>{item.title}</strong>
@@ -1836,6 +1840,7 @@ export default function Home() {
             <div className="mt-8 rounded-3xl border border-green-200 bg-gradient-to-br from-green-50 to-emerald-50 p-7 shadow-md md:p-9">
 
               <div className="text-center">
+                <Calculator size={28} className="mx-auto text-[var(--pg-brand-700)]" aria-hidden="true" />
                 <h3 className="mt-3 text-2xl font-black text-green-900">
                   {t.treatmentCalculator}
                 </h3>
@@ -2170,10 +2175,7 @@ export default function Home() {
             <div className="mt-8 rounded-2xl border border-yellow-200 bg-yellow-50 p-6">
 
               <div className="flex gap-3">
-                <span className="text-xl">
-                  ⚠️
-                </span>
-
+                <CircleAlert size={21} className="shrink-0 text-yellow-800" aria-hidden="true" />
                 <div>
                   <h3 className="font-black text-yellow-900">
                     {t.importantDisclaimer}
@@ -2194,7 +2196,7 @@ export default function Home() {
                 onClick={resetAnalysis}
                 className="rounded-2xl border border-green-600 bg-white px-7 py-4 font-bold text-green-700 transition hover:bg-green-50"
               >
-                🔄 {t.analyzeAnotherPlant}
+                <RotateCcw size={18} aria-hidden="true" /> {t.analyzeAnotherPlant}
               </button>
             </div>
 
@@ -2301,8 +2303,8 @@ export default function Home() {
 
             <div className="group rounded-3xl border border-slate-200 bg-slate-50 p-8 transition hover:-translate-y-1 hover:shadow-xl">
 
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-green-100 text-3xl transition group-hover:scale-105">
-                📷
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-green-100 text-[var(--pg-brand-700)] transition group-hover:scale-105">
+                <Camera size={28} aria-hidden="true" />
               </div>
 
               <p className="mt-7 text-sm font-bold text-green-700">
@@ -2321,8 +2323,8 @@ export default function Home() {
 
             <div className="group rounded-3xl border border-slate-200 bg-slate-50 p-8 transition hover:-translate-y-1 hover:shadow-xl">
 
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-100 text-3xl transition group-hover:scale-105">
-                🤖
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-100 text-blue-700 transition group-hover:scale-105">
+                <Activity size={28} aria-hidden="true" />
               </div>
 
               <p className="mt-7 text-sm font-bold text-blue-700">
@@ -2341,8 +2343,8 @@ export default function Home() {
 
             <div className="group rounded-3xl border border-slate-200 bg-slate-50 p-8 transition hover:-translate-y-1 hover:shadow-xl">
 
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-100 text-3xl transition group-hover:scale-105">
-                🌱
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-100 text-orange-700 transition group-hover:scale-105">
+                <Leaf size={28} aria-hidden="true" />
               </div>
 
               <p className="mt-7 text-sm font-bold text-orange-700">
@@ -2381,7 +2383,7 @@ export default function Home() {
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
 
             <div className="rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-              <div className="text-3xl">🤖</div>
+              <Activity size={27} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
               <h3 className="mt-5 font-black">
                 {t.aiDetection}
               </h3>
@@ -2391,7 +2393,7 @@ export default function Home() {
             </div>
 
             <div className="rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-              <div className="text-3xl">📊</div>
+              <ChartNoAxesColumnIncreasing size={27} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
               <h3 className="mt-5 font-black">
                 {t.confidenceScore}
               </h3>
@@ -2401,7 +2403,7 @@ export default function Home() {
             </div>
 
             <div className="rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-              <div className="text-3xl">🩺</div>
+              <ShieldCheck size={27} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
               <h3 className="mt-5 font-black">
                 {t.plantGuidance}
               </h3>
@@ -2411,7 +2413,7 @@ export default function Home() {
             </div>
 
             <div className="rounded-3xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
-              <div className="text-3xl">🤖</div>
+              <Bot size={27} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
               <h3 className="mt-5 font-black">
                 {t.aiAssistant}
               </h3>
@@ -2459,8 +2461,8 @@ export default function Home() {
 
     <div className="rounded-[2rem] bg-gradient-to-br from-green-700 to-emerald-600 p-8 text-white shadow-xl">
 
-      <div className="text-5xl">
-        🌱
+      <div className="text-[var(--pg-brand-100)]">
+        <Leaf size={42} aria-hidden="true" />
       </div>
 
       <h3 className="mt-6 text-3xl font-black">
@@ -2475,7 +2477,7 @@ export default function Home() {
 
         <div>
           <p className="font-bold">
-            ✓ {t.featureDiseaseDetection}
+            <Check size={16} className="mr-1 inline" aria-hidden="true" /> {t.featureDiseaseDetection}
           </p>
           <p className="mt-1 text-sm text-green-100">
             {t.featureDiseaseDetectionText}
@@ -2484,7 +2486,7 @@ export default function Home() {
 
         <div>
           <p className="font-bold">
-            ✓ {t.featureConfidenceResults}
+            <Check size={16} className="mr-1 inline" aria-hidden="true" /> {t.featureConfidenceResults}
           </p>
           <p className="mt-1 text-sm text-green-100">
             {t.featureConfidenceResultsText}
@@ -2493,7 +2495,7 @@ export default function Home() {
 
         <div>
           <p className="font-bold">
-            ✓ {t.featureInfoSymptoms}
+            <Check size={16} className="mr-1 inline" aria-hidden="true" /> {t.featureInfoSymptoms}
           </p>
           <p className="mt-1 text-sm text-green-100">
             {t.featureInfoSymptomsText}
@@ -2502,7 +2504,7 @@ export default function Home() {
 
         <div>
           <p className="font-bold">
-            ✓ {t.featureTreatmentPrevention}
+            <Check size={16} className="mr-1 inline" aria-hidden="true" /> {t.featureTreatmentPrevention}
           </p>
           <p className="mt-1 text-sm text-green-100">
             {t.featureTreatmentPreventionText}
@@ -2511,7 +2513,7 @@ export default function Home() {
 
         <div>
           <p className="font-bold">
-            ✓ {t.featureTreatmentCalculator}
+            <Check size={16} className="mr-1 inline" aria-hidden="true" /> {t.featureTreatmentCalculator}
           </p>
           <p className="mt-1 text-sm text-green-100">
             {t.featureTreatmentCalculatorText}
@@ -2528,8 +2530,8 @@ export default function Home() {
       <section className="px-5 py-20">
         <div className="mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-gradient-to-r from-green-700 to-emerald-600 p-8 text-center text-white shadow-xl md:p-14">
 
-          <div className="text-5xl">
-            🌿
+          <div className="text-white">
+            <Leaf size={42} aria-hidden="true" />
           </div>
 
           <h2 className="mt-5 text-3xl font-black md:text-4xl">
@@ -2544,7 +2546,7 @@ export default function Home() {
             onClick={() => scrollToSection("analyzer")}
             className="mt-7 rounded-2xl bg-white px-7 py-4 font-black text-green-800 shadow-lg transition hover:-translate-y-0.5"
           >
-            🔍 {t.startAnalysis}
+            {t.startAnalysis}
           </button>
 
         </div>
@@ -2557,8 +2559,8 @@ export default function Home() {
 
           <div>
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-700 text-2xl">
-                🌱
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-700">
+                <Leaf size={24} aria-hidden="true" />
               </div>
 
               <div>
@@ -2663,8 +2665,8 @@ export default function Home() {
 
               <div className="flex items-center gap-3">
 
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-2xl">
-                  🤖
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15">
+                  <Bot size={23} aria-hidden="true" />
                 </div>
 
                 <div>
@@ -2683,8 +2685,9 @@ export default function Home() {
               <button
                 onClick={() => setChatOpen(false)}
                 className="rounded-xl p-2 text-white transition hover:bg-white/10"
+                aria-label={language === "ta" ? "மூடு" : "Close"}
               >
-                ✕
+                <X size={20} aria-hidden="true" />
               </button>
 
             </div>
@@ -2746,9 +2749,10 @@ export default function Home() {
               <button
                 onClick={sendChatMessage}
                 disabled={chatLoading}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-700 text-lg text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-green-700 px-3 text-sm font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
+                aria-label={language === "ta" ? "அனுப்பு" : "Send"}
               >
-                {chatLoading ? "…" : "➤"}
+                {chatLoading ? <LoaderCircle className="animate-spin" size={18} aria-hidden="true" /> : <Send size={18} aria-hidden="true" />}
               </button>
 
             </div>
@@ -2761,10 +2765,10 @@ export default function Home() {
       {/* FLOATING CHAT BUTTON */}
       <button
         onClick={() => setChatOpen(!chatOpen)}
-        className="fixed bottom-6 right-5 z-[60] flex h-16 w-16 items-center justify-center rounded-full bg-green-700 text-3xl text-white shadow-2xl shadow-green-900/30 transition hover:scale-105 hover:bg-green-800 sm:right-7"
-        aria-label="Open Plant Guard AI chatbot"
+        className="fixed bottom-6 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-green-700 text-white shadow-2xl shadow-green-900/30 transition hover:scale-105 hover:bg-green-800 sm:right-7"
+        aria-label={chatOpen ? (language === "ta" ? "அரட்டையை மூடு" : "Close assistant") : (language === "ta" ? "உதவியாளரைத் திற" : "Open Plant Guard AI assistant")}
       >
-        {chatOpen ? "✕" : "🤖"}
+        {chatOpen ? <X size={22} aria-hidden="true" /> : <MessageCircle size={23} aria-hidden="true" />}
 
         {!chatOpen && (
           <span className="absolute right-0 top-0 h-4 w-4 rounded-full bg-green-300 ring-2 ring-white" />

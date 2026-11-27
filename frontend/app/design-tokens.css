@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light;
+  --pg-brand-950: #12372b;
+  --pg-brand-900: #174536;
+  --pg-brand-800: #1e5a43;
+  --pg-brand-700: #287451;
+  --pg-brand-600: #329465;
+  --pg-brand-100: #e5f2e9;
+  --pg-brand-50: #f2f8f3;
+  --pg-accent: #c6a45a;
+  --pg-background: #f5f7f4;
+  --pg-surface: #ffffff;
+  --pg-surface-muted: #f8faf8;
+  --pg-ink: #19251f;
+  --pg-ink-muted: #5f6d65;
+  --pg-border: #dfe7e0;
+  --pg-danger: #a63f35;
+  --pg-shadow-sm: 0 2px 8px rgb(24 50 37 / 6%);
+  --pg-shadow-md: 0 14px 36px rgb(24 50 37 / 9%);
+  --pg-shadow-lg: 0 28px 68px rgb(24 50 37 / 13%);
+  --pg-radius-sm: 0.65rem;
+  --pg-radius-md: 1rem;
+  --pg-radius-lg: 1.5rem;
+  --pg-radius-xl: 2rem;
+  --pg-space-page: clamp(1.125rem, 4vw, 3.25rem);
+  --pg-content-width: 78rem;
+  --pg-font-sans: "Inter", "Noto Sans Tamil", "Nirmala UI", system-ui, sans-serif;
+  --pg-motion-fast: 140ms;
+  --pg-motion-standard: 220ms;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --pg-radius-lg: 1.125rem;
+    --pg-radius-xl: 1.5rem;
+  }
+}

@@ -180,6 +180,7 @@ button:disabled {
 .pg-facts-strip strong { color: var(--pg-brand-800); font-size: .88rem; font-weight: 800; }
 .pg-mobile-language { display: none; }
 .pg-mobile-language select { min-height: 2.6rem; border: 1px solid var(--pg-border); border-radius: .7rem; padding: .4rem .55rem; background: white; color: var(--pg-ink); font-size: .85rem; }
+.pg-desktop-language { display: flex; }
 
 @media (max-width: 850px) {
   .pg-navbar-links { display: none; }
@@ -189,6 +190,7 @@ button:disabled {
   .pg-mobile-menu > button { border: 0; border-radius: .7rem; background: transparent; padding: .8rem .4rem; text-align: left; color: var(--pg-ink); font-weight: 650; }
   .pg-mobile-menu > button:hover { background: var(--pg-brand-50); }
   .pg-mobile-language { display: block; margin-top: .5rem; }
+  .pg-desktop-language { display: none; }
 }
 
 @media (max-width: 760px) {
@@ -197,6 +199,7 @@ button:disabled {
   .pg-hero-art { min-height: 19rem; }
   .pg-facts-strip { grid-template-columns: 1fr; gap: .15rem; padding-block: 1rem; }
   .pg-facts-strip > div { min-height: 2.5rem; justify-content: flex-start; text-align: left; }
+  .pg-navbar-inner > div:first-child span:first-child { font-size: 1rem; }
 }
 
 @media (max-width: 520px) {
