@@ -179,6 +179,15 @@ const translations: Record<Language, Record<string, string>> = {
     navHistory: "History",
     historyTitle: "Prediction History",
     historySubtitle: "Prediction images are saved and can be viewed in prediction history.",
+    historySearch: "Search crop or disease",
+    historyCropFilter: "All crops",
+    historyDateFilter: "Any date",
+    historyLast7Days: "Last 7 days",
+    historyLast30Days: "Last 30 days",
+    historySort: "Sort order",
+    historyNewest: "Newest first",
+    historyOldest: "Oldest first",
+    historyNoMatches: "No predictions match these filters.",
     historyLoading: "Loading prediction history...",
     historyEmpty: "No saved predictions yet.",
     historyError: "Unable to load prediction history.",
@@ -291,6 +300,8 @@ const translations: Record<Language, Record<string, string>> = {
     selectFilePrompt: "Choose a clear photo showing the plant leaf. Better images can help the model produce a more useful prediction.",
     supportedFormats: "Supported image formats: JPG, JPEG, PNG, WEBP",
     invalidImageType: "Choose a JPG, JPEG, PNG, or WEBP image.",
+    imageFileTooLarge: "Image files must be 10 MB or smaller.",
+    dropImage: "Drop an image here, or choose a file below.",
     unreadableImage: "This file could not be read as an image. Choose another image.",
     imageTooSmall: "The image is too small. Choose an image at least 64 pixels wide and high.",
     imageTooLarge: "The image is too large. Choose an image with no more than 40 million pixels.",
@@ -364,6 +375,15 @@ const translations: Record<Language, Record<string, string>> = {
     navHistory: "வரலாறு",
     historyTitle: "கணிப்பு வரலாறு",
     historySubtitle: "கணிப்பு படங்கள் சேமிக்கப்படுகின்றன; அவற்றை கணிப்பு வரலாற்றில் பார்க்கலாம்.",
+    historySearch: "பயிர் அல்லது நோயைத் தேடுங்கள்",
+    historyCropFilter: "அனைத்து பயிர்களும்",
+    historyDateFilter: "எந்த தேதியும்",
+    historyLast7Days: "கடந்த 7 நாட்கள்",
+    historyLast30Days: "கடந்த 30 நாட்கள்",
+    historySort: "வரிசை",
+    historyNewest: "புதியவை முதலில்",
+    historyOldest: "பழையவை முதலில்",
+    historyNoMatches: "இந்த வடிகட்டிகளுக்கு பொருந்தும் கணிப்புகள் இல்லை.",
     historyLoading: "கணிப்பு வரலாறு ஏற்றப்படுகிறது...",
     historyEmpty: "சேமிக்கப்பட்ட கணிப்புகள் எதுவும் இல்லை.",
     historyError: "கணிப்பு வரலாற்றை ஏற்ற முடியவில்லை.",
@@ -476,6 +496,8 @@ const translations: Record<Language, Record<string, string>> = {
     selectFilePrompt: "தாவர இலைக் காட்டும் தெளிவான படத்தைத் தேர்ந்தெடுக்கவும். தெளிவான படங்கள் சிறந்த முடிவை வழங்கலாம்.",
     supportedFormats: "ஆதரிக்கப்படும் பட வடிவங்கள்: JPG, JPEG, PNG, WEBP",
     invalidImageType: "JPG, JPEG, PNG அல்லது WEBP படத்தைத் தேர்ந்தெடுக்கவும்.",
+    imageFileTooLarge: "படக் கோப்பு 10 MB அல்லது அதற்குக் குறைவாக இருக்க வேண்டும்.",
+    dropImage: "படத்தை இங்கே விடுங்கள் அல்லது கீழே கோப்பைத் தேர்ந்தெடுக்கவும்.",
     unreadableImage: "இந்தக் கோப்பைப் படமாகத் திறக்க முடியவில்லை. வேறு படத்தைத் தேர்ந்தெடுக்கவும்.",
     imageTooSmall: "படம் மிகவும் சிறியது. குறைந்தது 64 × 64 பிக்சல்கள் உள்ள படத்தைத் தேர்ந்தெடுக்கவும்.",
     imageTooLarge: "படம் மிகவும் பெரியது. 40 மில்லியன் பிக்சல்களுக்கு மிகாத படத்தைத் தேர்ந்தெடுக்கவும்.",
@@ -584,6 +606,7 @@ function getLocalizedDisplayName(value: string | undefined, language: Language) 
 export default function Home() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [result, setResult] = useState<PredictionResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -604,6 +627,11 @@ export default function Home() {
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState("");
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyCropFilter, setHistoryCropFilter] = useState("");
+  const [historyDateFilter, setHistoryDateFilter] = useState<"all" | "7" | "30">("all");
+  const [historyFilterTimestamp, setHistoryFilterTimestamp] = useState(0);
+  const [historySort, setHistorySort] = useState<"newest" | "oldest">("newest");
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -809,6 +837,21 @@ export default function Home() {
   };
 
   const notificationCount = notifications.length;
+  const visibleHistory = useMemo(() => {
+    const query = historyQuery.trim().toLocaleLowerCase();
+    const cutoff = historyDateFilter === "all" ? null : historyFilterTimestamp - Number(historyDateFilter) * 24 * 60 * 60 * 1000;
+    return history.filter((item) => {
+      const matchesQuery = !query || `${item.crop_name} ${item.disease_name}`.toLocaleLowerCase().includes(query);
+      const matchesCrop = !historyCropFilter || item.crop_name === historyCropFilter;
+      const timestamp = item.created_at ? Date.parse(item.created_at) : Number.NaN;
+      const matchesDate = cutoff === null || (Number.isFinite(timestamp) && timestamp >= cutoff);
+      return matchesQuery && matchesCrop && matchesDate;
+    }).sort((a, b) => {
+      const aTime = a.created_at ? Date.parse(a.created_at) : 0;
+      const bTime = b.created_at ? Date.parse(b.created_at) : 0;
+      return historySort === "newest" ? bTime - aTime : aTime - bTime;
+    });
+  }, [history, historyCropFilter, historyDateFilter, historyFilterTimestamp, historyQuery, historySort]);
 
   const fetchNotifications = async () => {
     setNotificationsLoading(true);
@@ -842,12 +885,16 @@ export default function Home() {
     scrollIntoView(document.getElementById(sectionId));
   };
 
-  const handleFileChange = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-
+  const handleSelectedFile = (file?: File) => {
     if (!file) {
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setSelectedFile(null);
+      setPreview(null);
+      setResult(null);
+      setError(t.imageFileTooLarge);
       return;
     }
 
@@ -860,17 +907,20 @@ export default function Home() {
       setResult(null);
       setError(t.invalidImageType);
       setScrollRequest(null);
-      event.currentTarget.value = "";
       return;
     }
 
     pendingPreviewScrollRef.current = true;
     setSelectedFile(file);
     setPreview(URL.createObjectURL(file));
-    event.currentTarget.value = "";
     setResult(null);
     setError("");
     setScrollRequest(null);
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    handleSelectedFile(event.currentTarget.files?.[0]);
+    event.currentTarget.value = "";
   };
 
   const analyzePlant = async () => {
@@ -1371,7 +1421,12 @@ export default function Home() {
           <div className="mt-12 rounded-[2rem] border border-slate-200 bg-white p-5 shadow-xl md:p-8">
 
             {/* UPLOAD CARD */}
-            <div className="rounded-[1.5rem] border-2 border-dashed border-green-200 bg-gradient-to-br from-green-50 to-emerald-50 p-8 text-center md:p-12">
+            <div
+              className={`rounded-[1.5rem] border-2 border-dashed p-8 text-center transition-colors md:p-12 ${isDraggingFile ? "border-green-600 bg-green-100" : "border-green-200 bg-gradient-to-br from-green-50 to-emerald-50"}`}
+              onDragOver={(event) => { event.preventDefault(); setIsDraggingFile(true); }}
+              onDragLeave={(event) => { if (event.currentTarget === event.target) setIsDraggingFile(false); }}
+              onDrop={(event) => { event.preventDefault(); setIsDraggingFile(false); handleSelectedFile(event.dataTransfer.files?.[0]); }}
+            >
 
               <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-white text-[var(--pg-brand-800)] shadow-md">
                 <ImagePlus size={34} strokeWidth={1.7} aria-hidden="true" />
@@ -1384,6 +1439,7 @@ export default function Home() {
               <p className="mx-auto mt-3 max-w-lg text-slate-500">
                 {t.selectFilePrompt}
               </p>
+              <p className="mt-2 text-sm text-slate-500">{t.dropImage}</p>
 
               <label className="mt-7 inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-green-700 px-7 py-4 font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-green-800">
                 <Upload size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -2239,8 +2295,31 @@ export default function Home() {
               {t.historyEmpty}
             </p>
           ) : (
-            <ul className="mt-6 grid gap-4 md:grid-cols-2">
-              {history.map((item) => (
+            <>
+              <div className="mt-6 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="sr-only" htmlFor="history-search">{t.historySearch}</label>
+                <input id="history-search" value={historyQuery} onChange={(event) => setHistoryQuery(event.target.value)} placeholder={t.historySearch} className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700" />
+                <label className="sr-only" htmlFor="history-crop">{t.historyCropFilter}</label>
+                <select id="history-crop" value={historyCropFilter} onChange={(event) => setHistoryCropFilter(event.target.value)} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800">
+                  <option value="">{t.historyCropFilter}</option>
+                  {Array.from(new Set(history.map((item) => item.crop_name))).sort().map((crop) => <option key={crop} value={crop}>{crop}</option>)}
+                </select>
+                <label className="sr-only" htmlFor="history-date">{t.historyDateFilter}</label>
+                <select id="history-date" value={historyDateFilter} onChange={(event) => { const next = event.target.value as "all" | "7" | "30"; setHistoryDateFilter(next); setHistoryFilterTimestamp(Date.now()); }} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800">
+                  <option value="all">{t.historyDateFilter}</option>
+                  <option value="7">{t.historyLast7Days}</option>
+                  <option value="30">{t.historyLast30Days}</option>
+                </select>
+                <label className="sr-only" htmlFor="history-sort">{t.historySort}</label>
+                <select id="history-sort" value={historySort} onChange={(event) => setHistorySort(event.target.value as "newest" | "oldest")} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-800">
+                  <option value="newest">{t.historyNewest}</option>
+                  <option value="oldest">{t.historyOldest}</option>
+                </select>
+              </div>
+              {visibleHistory.length === 0 ? (
+                <p className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">{t.historyNoMatches}</p>
+              ) : <ul className="mt-4 grid gap-4 md:grid-cols-2">
+              {visibleHistory.map((item) => (
                 <li key={item.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <div className="flex items-start gap-4">
                     {item.image_url && (
@@ -2273,7 +2352,8 @@ export default function Home() {
                   </div>
                 </li>
               ))}
-            </ul>
+              </ul>}
+            </>
           )}
         </div>
       </section>
