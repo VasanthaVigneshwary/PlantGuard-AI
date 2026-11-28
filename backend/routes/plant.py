@@ -74,6 +74,16 @@ def normalize_language(value: str | None) -> str:
     return "en"
 
 
+def lookup_disease_knowledge(prediction: str):
+    """Return optional knowledge without making a database outage fail inference."""
+    try:
+        disease_data = get_disease_details_by_prediction(prediction)
+    except Exception:
+        logger.exception("Plant disease knowledge lookup failed")
+        return None, "unavailable"
+    return disease_data, "available" if disease_data is not None else "no_verified_record"
+
+
 TAMIL_TEXT_MAP = {
     "Plant identified as": "தாவர அடையாளம்: ",
     "Preview": "முன்னோட்டம்",
@@ -529,14 +539,8 @@ async def upload_plant_image(
                 logger.warning("Could not remove temporary plant image")
 
     # 4. Lookup database record for the predicted class
-    try:
-        disease_data = get_disease_details_by_prediction(result["disease"])
-    except Exception as exc:
-        logger.exception("Plant disease knowledge lookup failed")
-        raise HTTPException(
-            status_code=503,
-            detail="The plant knowledge database is unavailable. Please try again later."
-        ) from exc
+    # The classifier result is still useful when this optional lookup is down.
+    disease_data, knowledge_lookup_status = lookup_disease_knowledge(result["disease"])
 
     if disease_data is not None:
         disease = disease_data["disease"]
@@ -708,6 +712,7 @@ async def upload_plant_image(
         "is_uncertain": result.get("is_uncertain", False),
         "uncertain": result.get("uncertain", result.get("is_uncertain", False)),
         "prediction_id": prediction_id,
+        "knowledge_status": knowledge_lookup_status,
         "history_saved": prediction_id is not None,
         "history_warning": history_warning,
         "top_predictions": result.get("top_predictions", []),

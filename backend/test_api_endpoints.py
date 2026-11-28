@@ -16,7 +16,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 os.environ.setdefault("DATABASE_URL", "postgresql://test:test@127.0.0.1:1/test")
 
 from main import app  # noqa: E402
-from routes.plant import localize_disease_payload  # noqa: E402
+from routes.plant import localize_disease_payload, lookup_disease_knowledge  # noqa: E402
 from services import database_service  # noqa: E402
 
 
@@ -25,6 +25,18 @@ class PlantApiTests(unittest.TestCase):
         self.client = TestClient(app)
         self.image_bytes = (PROJECT_ROOT / "test_images" / "sample_leaf.jpg").read_bytes()
         self.session_headers = {"X-Anonymous-User-ID": "93f2b4dd-1f62-4a9e-85c1-1b92046d4ae2"}
+
+    def test_knowledge_lookup_failure_is_optional_and_explicit(self):
+        with patch("routes.plant.get_disease_details_by_prediction", side_effect=RuntimeError("db offline")):
+            disease_data, status = lookup_disease_knowledge("Apple___Apple_scab")
+        self.assertIsNone(disease_data)
+        self.assertEqual(status, "unavailable")
+
+    def test_missing_verified_knowledge_is_distinct_from_lookup_failure(self):
+        with patch("routes.plant.get_disease_details_by_prediction", return_value=None):
+            disease_data, status = lookup_disease_knowledge("Apple___Apple_scab")
+        self.assertIsNone(disease_data)
+        self.assertEqual(status, "no_verified_record")
 
     def test_health_route(self):
         response = self.client.get("/")
@@ -176,7 +188,7 @@ class PlantApiTests(unittest.TestCase):
         predictions = [response.json()["prediction"] for response in responses]
         self.assertEqual(predictions, ["Apple___Apple_scab", "Tomato___Early_blight"])
 
-    def test_knowledge_database_failure_returns_service_unavailable(self):
+    def test_knowledge_database_failure_preserves_prediction(self):
         with (
             patch(
                 "routes.plant.predict_disease",
@@ -197,8 +209,12 @@ class PlantApiTests(unittest.TestCase):
                 files={"file": ("leaf.jpg", self.image_bytes, "image/jpeg")},
             )
 
-        self.assertEqual(response.status_code, 503)
-        self.assertIn("knowledge database is unavailable", response.json()["detail"])
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["prediction"], "Apple___Apple_scab")
+        self.assertEqual(payload["knowledge_status"], "unavailable")
+        self.assertIsNone(payload["disease"]["description"])
+        self.assertEqual(payload["symptoms"], [])
 
     def test_model_error_does_not_expose_server_path(self):
         private_path = "D:/private/server/model/path"

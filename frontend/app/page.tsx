@@ -14,6 +14,7 @@ import {
   getDisplayableDiseaseGuidance,
   getGuidanceUnavailableMessage,
 } from "../lib/disease-guidance.mjs";
+import { getDifferentialGuidance } from "../lib/differential-guidance.mjs";
 import { Badge, Button, Card, ConfirmationDialog, Modal, Navbar } from "../components/ui";
 import { getAnonymousUserId } from "../lib/anonymous-session.mjs";
 import {
@@ -111,6 +112,7 @@ interface PredictionResult {
   uncertain?: boolean;
   history_saved?: boolean;
   history_warning?: string | null;
+  knowledge_status?: "available" | "unavailable" | "no_verified_record";
   disease: {
     id: number | null;
     name: string;
@@ -1917,6 +1919,7 @@ export default function Home() {
     : null;
 
   const noVerifiedGuidance = getGuidanceUnavailableMessage(language);
+  const differentialGuidance = result ? getDifferentialGuidance(result.top_predictions) : [];
   const diagnosisDisclaimer = language === "ta"
     ? "இது ஒரு AI மாதிரி கணிப்பு மட்டுமே; உறுதிப்படுத்தப்பட்ட நோய் கண்டறிதல் அல்ல."
     : "This is an AI model prediction, not a confirmed diagnosis.";
@@ -2501,6 +2504,24 @@ export default function Home() {
             </div>
 
             {/* INFO CARDS */}
+            {differentialGuidance.map((comparison) => (
+              <section key={comparison.classes.join(":")} className="mt-6 rounded-3xl border border-sky-200 bg-sky-50 p-6" aria-label={comparison.title[language === "ta" ? "ta" : "en"]}>
+                <h3 className="text-lg font-extrabold text-sky-950">{comparison.title[language === "ta" ? "ta" : "en"]}</h3>
+                <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-sky-950">
+                  {comparison.cues[language === "ta" ? "ta" : "en"].map((cue) => <li key={cue}>{cue}</li>)}
+                </ul>
+                <p className="mt-3 text-xs text-sky-900">{language === "ta" ? "ஒப்பீடு மட்டும்; உறுதிப்படுத்தப்பட்ட நோயறிதல் அல்ல. ஆதாரங்கள்:" : "Comparison only; not a confirmed diagnosis. Sources:"} {comparison.sources.map((source, index) => <span key={source}>{index > 0 ? ", " : " "}<a href={source} target="_blank" rel="noreferrer" className="underline">{index + 1}</a></span>)}</p>
+              </section>
+            ))}
+            {!diseaseInfo.about && diseaseInfo.symptoms.length === 0 && diseaseInfo.causes.length === 0 && diseaseInfo.treatment.length === 0 && diseaseInfo.prevention.length === 0 && (
+              <div role="status" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950">
+                {result.knowledge_status === "unavailable"
+                  ? (language === "ta" ? "கணிப்பு முடிந்தது; அறிவுத் தரவுத்தளத்தை இப்போது அணுக முடியவில்லை. சரிபார்க்கப்பட்ட பயிர் வழிகாட்டல் காட்டப்படவில்லை." : "Prediction completed, but the knowledge service is temporarily unavailable. Verified crop guidance is not shown.")
+                  : result.diagnosis_accepted === false
+                    ? (result.uncertainty_warning || diagnosisDisclaimer)
+                    : noVerifiedGuidance}
+              </div>
+            )}
             <div className="mt-8 grid gap-6 md:grid-cols-2">
 
               <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-md">
@@ -2511,9 +2532,7 @@ export default function Home() {
                   </h3>
                 </div>
 
-                <p className="mt-5 leading-7 text-slate-600">
-                  {diseaseInfo.about || noVerifiedGuidance}
-                </p>
+                {diseaseInfo.about && <p className="mt-5 leading-7 text-slate-600">{diseaseInfo.about}</p>}
                 {diseaseInfo.about && result.disease.source_url && <a href={result.disease.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-green-800 underline">{t.sourceReference}</a>}
               </div>
 
@@ -2543,7 +2562,7 @@ export default function Home() {
                         </span>
                       </li>
                     )
-                  ) : <li className="text-slate-500">{noVerifiedGuidance}</li>}
+                  ) : null}
                 </ul>
               </div>
 
@@ -2567,7 +2586,7 @@ export default function Home() {
                         {cause.source_url && <> <a href={cause.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}
                       </span>
                     </li>
-                  )) : <li className="text-slate-500">{noVerifiedGuidance}</li>}
+                  )) : null}
                 </ul>
               </div>
 
@@ -2627,13 +2646,6 @@ export default function Home() {
                     </div>
                   ))}
 
-                  {diseaseInfo.treatment.length === 0 && (
-                    <p className="text-slate-500">
-                      {language === "ta"
-                        ? "சரிபார்க்கப்பட்ட சிகிச்சை தகவல் கிடைக்கவில்லை."
-                        : "No verified treatment information is available."}
-                    </p>
-                  )}
                 </div>
               </div>
 
@@ -2663,7 +2675,7 @@ export default function Home() {
                         </span>
                       </li>
                     )
-                  ) : <li className="text-slate-500">{noVerifiedGuidance}</li>}
+                  ) : null}
                 </ul>
               </div>
 
