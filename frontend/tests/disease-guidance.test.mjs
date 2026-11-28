@@ -52,7 +52,7 @@ test("hides knowledge-base entries without explicit verification and an HTTPS so
 
 test("healthy, uncertain and unsupported results do not turn absent data into guidance", () => {
   const healthy = getDisplayableDiseaseGuidance(makeResult({ is_healthy: true, treatments: [], prevention: [] }));
-  const uncertain = getDisplayableDiseaseGuidance(makeResult({ uncertainty_warning: "Uncalibrated model score" }));
+  const uncertain = getDisplayableDiseaseGuidance(makeResult({ is_uncertain: true }));
   const unsupported = getDisplayableDiseaseGuidance(makeResult({ disease: { ...makeResult().disease, id: null } }));
 
   assert.deepEqual(healthy.treatments, []);
@@ -61,7 +61,28 @@ test("healthy, uncertain and unsupported results do not turn absent data into gu
   assert.deepEqual(unsupported, { about: null, symptoms: [], causes: [], treatments: [], prevention: [] });
 });
 
+test("an uncalibrated score warning alone does not hide verified disease treatment guidance", () => {
+  const guidance = getDisplayableDiseaseGuidance(makeResult({ uncertainty_warning: "Uncalibrated model score" }));
+  assert.equal(guidance.treatments.length, 1);
+});
+
+test("only a high confidence accepted prediction can display disease guidance", () => {
+  const moderate = getDisplayableDiseaseGuidance(makeResult({
+    confidence_tier: "MODERATE_AMBIGUOUS",
+    diagnosis_accepted: false,
+  }));
+  const low = getDisplayableDiseaseGuidance(makeResult({
+    confidence_tier: "LOW_CONFIDENCE_OOD",
+    diagnosis_suppressed: true,
+  }));
+  const high = getDisplayableDiseaseGuidance(makeResult({ confidence_tier: "HIGH_CONFIDENCE" }));
+
+  assert.deepEqual(moderate, { about: null, symptoms: [], causes: [], treatments: [], prevention: [] });
+  assert.deepEqual(low, { about: null, symptoms: [], causes: [], treatments: [], prevention: [] });
+  assert.equal(high.treatments.length, 1);
+});
+
 test("source-unavailable notice stays localized in English and Tamil", () => {
-  assert.match(getGuidanceUnavailableMessage("en"), /No verified source/);
+  assert.match(getGuidanceUnavailableMessage("en"), /source-checked entry is not available/);
   assert.match(getGuidanceUnavailableMessage("ta"), /சரிபார்க்கப்பட்ட ஆதாரம்/);
 });

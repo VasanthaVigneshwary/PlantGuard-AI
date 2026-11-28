@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from pathlib import Path
 
 from main import app
 from routes import plant
@@ -107,7 +108,7 @@ def test_upload_localizes_dynamic_explanation_for_tamil(monkeypatch):
     monkeypatch.setattr(
         plant,
         "predict_disease",
-        lambda file_path: {
+        lambda file_path, **kwargs: {
             "disease": "tomato___late_blight",
             "confidence": 42.5,
             "status": "predicted",
@@ -128,7 +129,7 @@ def test_upload_localizes_dynamic_explanation_for_tamil(monkeypatch):
 
     response = client.post(
         "/api/upload",
-        files={"file": ("leaf.jpg", b"fake-image-data", "image/jpeg")},
+        files={"file": ("leaf.jpg", (Path(__file__).resolve().parents[1] / "test_images" / "sample_leaf.jpg").read_bytes(), "image/jpeg")},
         data={"language": "ta"},
     )
 

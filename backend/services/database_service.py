@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import hashlib
 import re
 from urllib.parse import urlsplit
 
@@ -64,28 +65,19 @@ def _has_verified_rate_source(notes):
     return get_verified_application_rate_metadata(notes) is not None
 
 
-_GENERATED_REMINDER_TEMPLATES = {
-    (
-        "Plant health monitoring reminder",
-        "Review the current crop health and upload a fresh leaf image if symptoms have changed.",
-    ),
-    (
-        "Regular crop inspection reminder",
-        "Inspect leaves, stems, and soil routinely to catch early signs of stress or disease.",
-    ),
-    (
-        "Disease prevention reminder",
-        "Keep growing areas clean, improve airflow, and remove infected plant material promptly.",
-    ),
-    (
-        "Treatment and application reminder",
-        "Follow the recommended treatment instructions and product label before applying any control measures.",
-    ),
-    (
-        "General plant-care reminder",
-        "Maintain balanced watering, soil health, and crop spacing to support strong plant growth.",
-    ),
-}
+def is_verified_agricultural_source(verified, source_url):
+    """Accept provenance only when reviewed and hosted by a trusted institution."""
+    if verified is not True or not isinstance(source_url, str):
+        return False
+    try:
+        parsed = urlsplit(source_url.strip())
+        host = (parsed.hostname or "").lower().rstrip(".")
+        port = parsed.port
+    except ValueError:
+        return False
+    if parsed.scheme != "https" or parsed.username or parsed.password or port not in (None, 443):
+        return False
+    return host in {"fao.org", "www.fao.org"} or host.endswith((".gov", ".gov.in", ".edu", ".ac.in"))
 
 
 def get_disease_details_by_prediction(prediction):
@@ -191,7 +183,9 @@ def get_all_diseases():
                 d.id,
                 d.name,
                 c.name AS crop_name,
-                d.description
+                d.description,
+                d.source_url,
+                d.verified
             FROM diseases d
             JOIN crops c
                 ON d.crop_id = c.id
@@ -199,8 +193,11 @@ def get_all_diseases():
         """)
 
         diseases = cursor.fetchall()
-
-        return diseases
+        return [
+            row if is_verified_agricultural_source(row[5], row[4])
+            else tuple(row[:4]) + (None, False)
+            for row in diseases
+        ]
 
     finally:
         cursor.close()
@@ -231,7 +228,42 @@ def ensure_default_user():
         connection.close()
 
 
-def get_notifications():
+def ensure_anonymous_user(anonymous_id):
+    """Create or find an anonymous user from a browser UUID without storing it raw."""
+    anonymous_key = hashlib.sha256(anonymous_id.encode("ascii")).hexdigest()
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            INSERT INTO users (name, anonymous_key, preferred_language)
+            VALUES ('Anonymous visitor', %s, 'en')
+            ON CONFLICT (anonymous_key) DO UPDATE
+                SET updated_at = CURRENT_TIMESTAMP
+            RETURNING id;
+        """, (anonymous_key,))
+        user_id = cursor.fetchone()[0]
+        connection.commit()
+        return user_id
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def find_anonymous_user(anonymous_id):
+    """Look up an existing browser identity without creating database rows on reads."""
+    anonymous_key = hashlib.sha256(anonymous_id.encode("ascii")).hexdigest()
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("SELECT id FROM users WHERE anonymous_key = %s LIMIT 1;", (anonymous_key,))
+        row = cursor.fetchone()
+        return row[0] if row else None
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def get_notifications(user_id, language="en"):
     connection = get_connection()
 
     try:
@@ -247,26 +279,37 @@ def get_notifications():
                 scheduled_at,
                 is_read,
                 created_at
-            FROM notifications
-            ORDER BY created_at DESC, id DESC;
-        """)
+            FROM notifications n
+            INNER JOIN predictions p
+                ON p.id = n.prediction_id AND p.user_id = n.user_id
+            WHERE n.user_id = %s
+              AND n.prediction_id IS NOT NULL
+              AND n.notification_type = 'prediction_complete'
+            ORDER BY n.created_at DESC, n.id DESC;
+        """, (user_id,))
 
         rows = cursor.fetchall()
         notifications = []
 
+        localized_copy = {
+            "en": (
+                "Prediction complete",
+                "Your plant image analysis is ready. Review the candidate result and compare it with visible symptoms.",
+            ),
+            "ta": (
+                "கணிப்பு முடிந்தது",
+                "தாவரப் படப் பகுப்பாய்வு தயார். கணிப்பு முடிவைப் பார்த்து, காணக்கூடிய அறிகுறிகளுடன் ஒப்பிடுங்கள்.",
+            ),
+        }
+        title, message = localized_copy.get(language, localized_copy["en"])
         for row in rows:
-            if (
-                row[2] is None
-                and row[6] is None
-                and (row[3], row[4]) in _GENERATED_REMINDER_TEMPLATES
-            ):
+            if row[2] is None or row[5] != "prediction_complete":
                 continue
             notifications.append({
                 "id": row[0],
-                "user_id": row[1],
                 "prediction_id": row[2],
-                "title": row[3],
-                "message": row[4],
+                "title": title,
+                "message": message,
                 "notification_type": row[5],
                 "scheduled_at": row[6].isoformat() if row[6] is not None else None,
                 "is_read": bool(row[7]) if row[7] is not None else False,
@@ -275,6 +318,81 @@ def get_notifications():
 
         return notifications
 
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def create_prediction_notification(user_id, prediction_id):
+    """Record a notification only for a successfully saved prediction."""
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            INSERT INTO notifications (
+                user_id, prediction_id, title, message, notification_type,
+                scheduled_at, is_read
+            )
+            SELECT %s, p.id, %s, %s, 'prediction_complete', NULL, FALSE
+            FROM predictions p
+            WHERE p.id = %s AND p.user_id = %s
+            RETURNING id;
+            """,
+            (
+                user_id,
+                "Prediction complete",
+                "Your plant image analysis is ready. Review the candidate result and compare it with visible symptoms.",
+                prediction_id,
+                user_id,
+            ),
+        )
+        created = cursor.fetchone() is not None
+        connection.commit()
+        return created
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def mark_notification_read(notification_id, user_id):
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            UPDATE notifications SET is_read = TRUE
+            WHERE id = %s AND user_id = %s
+            RETURNING id;
+        """, (notification_id, user_id))
+        updated = cursor.fetchone() is not None
+        connection.commit()
+        return updated
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def mark_all_notifications_read(user_id):
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("UPDATE notifications SET is_read = TRUE WHERE user_id = %s AND is_read = FALSE;", (user_id,))
+        count = cursor.rowcount
+        connection.commit()
+        return count
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def clear_notifications(user_id):
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("DELETE FROM notifications WHERE user_id = %s;", (user_id,))
+        count = cursor.rowcount
+        connection.commit()
+        return count
     finally:
         cursor.close()
         connection.close()
@@ -353,7 +471,9 @@ def get_disease_details(disease_id):
                 d.id,
                 d.name,
                 c.name AS crop_name,
-                d.description
+                d.description,
+                d.source_url,
+                d.verified
             FROM diseases d
             JOIN crops c
                 ON d.crop_id = c.id
@@ -364,13 +484,19 @@ def get_disease_details(disease_id):
 
         if not disease:
             return None
+        disease_verified = is_verified_agricultural_source(disease[5], disease[4])
+        disease = tuple(disease[:4]) + (disease[4], disease_verified)
+        if not disease_verified:
+            disease = tuple(disease[:3]) + (None,) + tuple(disease[4:])
 
         # Symptoms
         cursor.execute("""
             SELECT
                 s.id,
                 s.name,
-                s.description
+                s.description,
+                s.source_url,
+                s.verified
             FROM symptoms s
             JOIN disease_symptoms ds
                 ON s.id = ds.symptom_id
@@ -378,14 +504,16 @@ def get_disease_details(disease_id):
             ORDER BY s.id;
         """, (disease_id,))
 
-        symptoms = cursor.fetchall()
+        symptoms = [row for row in cursor.fetchall() if is_verified_agricultural_source(row[4], row[3])]
 
         # Causes
         cursor.execute("""
             SELECT
                 c.id,
                 c.name,
-                c.description
+                c.description,
+                c.source_url,
+                c.verified
             FROM causes c
             JOIN disease_causes dc
                 ON c.id = dc.cause_id
@@ -393,14 +521,16 @@ def get_disease_details(disease_id):
             ORDER BY c.id;
         """, (disease_id,))
 
-        causes = cursor.fetchall()
+        causes = [row for row in cursor.fetchall() if is_verified_agricultural_source(row[4], row[3])]
 
         # Prevention
         cursor.execute("""
             SELECT
                 p.id,
                 p.title,
-                p.description
+                p.description,
+                p.source_url,
+                p.verified
             FROM prevention p
             JOIN disease_prevention dp
                 ON p.id = dp.prevention_id
@@ -408,7 +538,7 @@ def get_disease_details(disease_id):
             ORDER BY p.id;
         """, (disease_id,))
 
-        prevention = cursor.fetchall()
+        prevention = [row for row in cursor.fetchall() if is_verified_agricultural_source(row[4], row[3])]
 
         # Treatments and application rates
         cursor.execute("""
@@ -424,7 +554,9 @@ def get_disease_details(disease_id):
                 ar.measurement_unit,
                 ar.rate,
                 ar.basis,
-                ar.notes
+                ar.notes,
+                t.source_url,
+                t.verified
             FROM treatments t
             LEFT JOIN application_rates ar
                 ON t.id = ar.treatment_id
@@ -432,12 +564,13 @@ def get_disease_details(disease_id):
             ORDER BY t.id, ar.id;
         """, (disease_id,))
 
-        treatment_rows = cursor.fetchall()
-        treatment_rows = [
-            row if row[6] is None or _has_verified_rate_source(row[11])
-            else tuple(row[:6]) + (None,) * 6
-            for row in treatment_rows
-        ]
+        treatment_rows = []
+        for row in cursor.fetchall():
+            if not is_verified_agricultural_source(row[13], row[12]):
+                continue
+            if row[6] is not None and not _has_verified_rate_source(row[11]):
+                row = tuple(row[:6]) + (None,) * 6 + tuple(row[12:])
+            treatment_rows.append(row)
 
         return {
             "disease": disease,
@@ -510,8 +643,8 @@ def save_prediction(crop_id, disease_id, confidence, image_url=None, model_versi
         connection.close()
 
 
-def get_prediction_history(limit=20):
-    """Retrieve recent predictions from the database."""
+def get_prediction_history(user_id, limit=20):
+    """Retrieve recent predictions owned by one anonymous user."""
     connection = get_connection()
     try:
         cursor = connection.cursor()
@@ -528,9 +661,10 @@ def get_prediction_history(limit=20):
             FROM predictions p
             LEFT JOIN crops c ON p.crop_id = c.id
             LEFT JOIN diseases d ON p.disease_id = d.id
+            WHERE p.user_id = %s
             ORDER BY p.created_at DESC, p.id DESC
             LIMIT %s;
-        """, (limit,))
+        """, (user_id, limit))
 
         rows = cursor.fetchall()
         history = []
@@ -546,6 +680,37 @@ def get_prediction_history(limit=20):
                 "disease_id": r[7]
             })
         return history
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def delete_prediction_history(prediction_id, user_id):
+    """Delete only a record owned by this anonymous user; return its image path."""
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            DELETE FROM predictions
+            WHERE id = %s AND user_id = %s
+            RETURNING image_url;
+        """, (prediction_id, user_id))
+        row = cursor.fetchone()
+        connection.commit()
+        return (row is not None, row[0] if row else None)
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def user_owns_history_image(image_url, user_id):
+    connection = get_connection()
+    try:
+        cursor = connection.cursor()
+        cursor.execute("""
+            SELECT 1 FROM predictions WHERE image_url = %s AND user_id = %s LIMIT 1;
+        """, (image_url, user_id))
+        return cursor.fetchone() is not None
     finally:
         cursor.close()
         connection.close()

@@ -1,0 +1,1415 @@
+{
+  "schema_version": "1.0",
+  "source_document": "Plant Guard AI — Document 2_ 14-Crop & 38-Class Disease Knowledge Base.docx",
+  "source_sha256": "94adf256ea0a99ba81e7e1dedc12927025e5f1005c0b62a73dd0b7b924ab2320",
+  "source_url": null,
+  "verification_status": "unverified_user_provided_document",
+  "source_verified": false,
+  "model_contract": {
+    "model_name": "efficientnet_v2_s",
+    "num_classes": 38,
+    "class_mapping_source": "Plant Guard AI — Document 1_ Disease Prediction & Anti-Overfitting Pipeline Spec.docx",
+    "class_id_range": "class_00 through class_37"
+  },
+  "chemical_safety_guardrail": "Chemical Safety & Label Verification: All chemical advice consists of active ingredients and FRAC/IRAC code designations. Growers must verify product registrations, local application restrictions, Pre-Harvest Intervals (PHI), and Re-Entry Intervals (REI) with local university extension services before applying treatments.",
+  "single_class_disclaimer_protocol": "Single-Class Disclaimer Protocol: Five crops represented in this system (blueberry, orange, raspberry, soybean, squash) possess only a single classification state in the dataset (class_04, class_15, class_23, class_24, class_25). The engine flags these predictions with an explicit UI notice stating that unrepresented diseases or healthy baseline states for these specific crops cannot be discriminated by the vision model.",
+  "entries": [
+    {
+      "class_id": "class_00",
+      "class_index": 0,
+      "canonical_key": "apple_scab",
+      "crop_name": "Apple",
+      "condition_name": "Apple Scab",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Venturia inaequalis",
+      "favorable_conditions": {
+        "source_text": "15°C to 24°C; wet leaf wetness periods (>9 hours); high spring rainfall.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Olive-green to velvety brown spots on leaf upper surfaces with feathered borders. Lesions darken and become raised/corky. Fruit displays dark, scabbed lesions that crack as fruit expands."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant scab-resistant cultivars (e.g., Liberty, Enterprise). Prune tree canopy to maximize airflow and sun exposure. Shred or flail-mow fallen leaves in autumn to accelerate decomposition of pseudothecia."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Apply 5% urea spray to fallen autumn leaves to enhance microbial breakdown of overwintering inoculum."
+        ],
+        "biological_organic": [
+          "Liquid copper formulation applied at green tip phase; Bacillus subtilis strain QST 713 at early pink bud stage."
+        ],
+        "chemical_active_ingredients": [
+          "Dithiocarbamates (Mancozeb - FRAC M03) or Captan (FRAC M04) for protective coverage. Rotate with DMI fungicides (Difenoconazole - FRAC 3) or SDHI fungicides (Fluxapyroxad - FRAC 7) to avoid resistance."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_00: Apple Scab (apple_scab)\nPathogen Type: Fungus\nCausal Agent: Venturia inaequalis\nFavorable Conditions: 15°C to 24°C; wet leaf wetness periods (>9 hours); high spring rainfall.\nVisual Symptoms: Olive-green to velvety brown spots on leaf upper surfaces with feathered borders. Lesions darken and become raised/corky. Fruit displays dark, scabbed lesions that crack as fruit expands.\nPreventive Measures: Plant scab-resistant cultivars (e.g., Liberty, Enterprise). Prune tree canopy to maximize airflow and sun exposure. Shred or flail-mow fallen leaves in autumn to accelerate decomposition of pseudothecia.\nRemedies & Management:\nCultural/Sanitation: Apply 5% urea spray to fallen autumn leaves to enhance microbial breakdown of overwintering inoculum.\nBiological/Organic: Liquid copper formulation applied at green tip phase; Bacillus subtilis strain QST 713 at early pink bud stage.\nChemical Active Ingredients: Dithiocarbamates (Mancozeb - FRAC M03) or Captan (FRAC M04) for protective coverage. Rotate with DMI fungicides (Difenoconazole - FRAC 3) or SDHI fungicides (Fluxapyroxad - FRAC 7) to avoid resistance."
+    },
+    {
+      "class_id": "class_01",
+      "class_index": 1,
+      "canonical_key": "apple_black_rot",
+      "crop_name": "Apple",
+      "condition_name": "Apple Black Rot / Frogeye Leaf Spot",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Botryosphaeria obtusa",
+      "favorable_conditions": {
+        "source_text": "20°C to 28°C; warm, humid weather with splashing rain during flower bud opening.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Leaves present small purple specks expanding into circular spots with purple margins and tan/brown centers (\"frogeye\" pattern). Fruit develops firm, brown spots with concentric rings, eventually drying into black mummies attached to branches."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Prune out dead wood, fire blight cankers, and mummified fruit annually. Remove mummies from the orchard floor. Avoid bark injury during cultivation."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Remove and burn infected twigs and mummified fruit during dormant pruning. Maintain weed-free row middles."
+        ],
+        "biological_organic": [
+          "Bio-fungicides based on Trichoderma harzianum or copper octanoate applied from petal fall through fruit development."
+        ],
+        "chemical_active_ingredients": [
+          "Captan (FRAC M04) or Thiophanate-methyl (FRAC 1) integrated from silver tip to cover sprays. Dithiocarbamates (Mancozeb - FRAC M03) applied prior to fruit set."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_01: Apple Black Rot / Frogeye Leaf Spot (apple_black_rot)\nPathogen Type: Fungus\nCausal Agent: Botryosphaeria obtusa\nFavorable Conditions: 20°C to 28°C; warm, humid weather with splashing rain during flower bud opening.\nVisual Symptoms: Leaves present small purple specks expanding into circular spots with purple margins and tan/brown centers (\"frogeye\" pattern). Fruit develops firm, brown spots with concentric rings, eventually drying into black mummies attached to branches.\nPreventive Measures: Prune out dead wood, fire blight cankers, and mummified fruit annually. Remove mummies from the orchard floor. Avoid bark injury during cultivation.\nRemedies & Management:\nCultural/Sanitation: Remove and burn infected twigs and mummified fruit during dormant pruning. Maintain weed-free row middles.\nBiological/Organic: Bio-fungicides based on Trichoderma harzianum or copper octanoate applied from petal fall through fruit development.\nChemical Active Ingredients: Captan (FRAC M04) or Thiophanate-methyl (FRAC 1) integrated from silver tip to cover sprays. Dithiocarbamates (Mancozeb - FRAC M03) applied prior to fruit set."
+    },
+    {
+      "class_id": "class_02",
+      "class_index": 2,
+      "canonical_key": "apple_cedar_apple_rust",
+      "crop_name": "Apple",
+      "condition_name": "Cedar Apple Rust",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Gymnosporangium juniperi-virginianae",
+      "favorable_conditions": {
+        "source_text": "13°C to 24°C; frequent spring rains coinciding with leaf expansion and gall maturation on alternate host (Juniperus spp.).",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Pale yellow spots on upper leaf surface expanding into bright orange-red spots with black pycnidia. Fringed tube-like structures (aecia) form on lower leaf surface under spots, causing premature defoliation."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Eradicate Eastern Red Cedar (Juniperus virginiana) within a 1-to-2-mile radius of the orchard where feasible. Plant rust-resistant cultivars (e.g., Freedom, Enterprise)."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Remove nearby galls from ornamental junipers before orange gelatinous telial horns emerge in spring."
+        ],
+        "biological_organic": [
+          "Elemental sulfur applications applied every 7 days starting at pink bud stage through petalless periods."
+        ],
+        "chemical_active_ingredients": [
+          "DMI fungicides (Myclobutanil - FRAC 3 or Difenoconazole - FRAC 3) or QoI fungicides (Trifloxystrobin - FRAC 11) applied from tight cluster through pink bud stage."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_02: Cedar Apple Rust (apple_cedar_apple_rust)\nPathogen Type: Fungus\nCausal Agent: Gymnosporangium juniperi-virginianae\nFavorable Conditions: 13°C to 24°C; frequent spring rains coinciding with leaf expansion and gall maturation on alternate host (Juniperus spp.).\nVisual Symptoms: Pale yellow spots on upper leaf surface expanding into bright orange-red spots with black pycnidia. Fringed tube-like structures (aecia) form on lower leaf surface under spots, causing premature defoliation.\nPreventive Measures: Eradicate Eastern Red Cedar (Juniperus virginiana) within a 1-to-2-mile radius of the orchard where feasible. Plant rust-resistant cultivars (e.g., Freedom, Enterprise).\nRemedies & Management:\nCultural/Sanitation: Remove nearby galls from ornamental junipers before orange gelatinous telial horns emerge in spring.\nBiological/Organic: Elemental sulfur applications applied every 7 days starting at pink bud stage through petalless periods.\nChemical Active Ingredients: DMI fungicides (Myclobutanil - FRAC 3 or Difenoconazole - FRAC 3) or QoI fungicides (Trifloxystrobin - FRAC 11) applied from tight cluster through pink bud stage."
+    },
+    {
+      "class_id": "class_03",
+      "class_index": 3,
+      "canonical_key": "apple_healthy",
+      "crop_name": "Apple",
+      "condition_name": "Apple Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": false,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Optimal growing environment (18°C–25°C), balanced soil moisture, full sun (>6 hours daylight).",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Deep green, smooth leaf surfaces without chlorotic spots, velvety lesions, or orange rust pustules. Leaf margins are intact without scorch."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Maintain balanced tree nutrition via soil and tissue sampling (avoid excessive nitrogen application). Schedule annual dormant pruning to optimize interior canopy light penetration. Execute dormant oil sprays to smother overwintering scale and mite eggs."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_03: Apple Healthy (apple_healthy)\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Optimal growing environment (18°C–25°C), balanced soil moisture, full sun (>6 hours daylight).\nHealthy Leaf Baseline Indicators: Deep green, smooth leaf surfaces without chlorotic spots, velvety lesions, or orange rust pustules. Leaf margins are intact without scorch.\nPreventive & Proactive Crop Care Best Practices: Maintain balanced tree nutrition via soil and tissue sampling (avoid excessive nitrogen application). Schedule annual dormant pruning to optimize interior canopy light penetration. Execute dormant oil sprays to smother overwintering scale and mite eggs.\nCrop 2: Blueberry (Vaccinium spp.)"
+    },
+    {
+      "class_id": "class_04",
+      "class_index": 4,
+      "canonical_key": "blueberry_healthy",
+      "crop_name": "Blueberry",
+      "condition_name": "Blueberry Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": true,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Acidic soil (pH 4.5–5.2), well-drained organic soils, consistent drip irrigation.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Vibrant green, thick, glossy foliage free from chlorosis, necrotic leaf margins, stem cankers, or mummyberry blights."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Maintain acidifying soil amendments (elemental sulfur). Apply pine bark mulch to preserve root moisture and control weed competition. Ensure drip irrigation does not flood root systems."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": "Notice: Blueberry is classified under a single-class model scope (class_04). The system confirms healthy status relative to trained baselines, but cannot classify unmodeled pathogens (e.g., Mummy Berry, Anthracnose, or Blueberry Scorch Virus).",
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_04: Blueberry Healthy (blueberry_healthy) — Single-Class Crop\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Acidic soil (pH 4.5–5.2), well-drained organic soils, consistent drip irrigation.\nHealthy Leaf Baseline Indicators: Vibrant green, thick, glossy foliage free from chlorosis, necrotic leaf margins, stem cankers, or mummyberry blights.\nPreventive & Proactive Crop Care Best Practices: Maintain acidifying soil amendments (elemental sulfur). Apply pine bark mulch to preserve root moisture and control weed competition. Ensure drip irrigation does not flood root systems.\nSingle-Class Caveat Note: Notice: Blueberry is classified under a single-class model scope (class_04). The system confirms healthy status relative to trained baselines, but cannot classify unmodeled pathogens (e.g., Mummy Berry, Anthracnose, or Blueberry Scorch Virus).\nCrop 3: Cherry (Prunus spp.)"
+    },
+    {
+      "class_id": "class_05",
+      "class_index": 5,
+      "canonical_key": "cherry_powdery_mildew",
+      "crop_name": "Cherry",
+      "condition_name": "Cherry Powdery Mildew",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Podosphaera clandestina",
+      "favorable_conditions": {
+        "source_text": "15°C to 27°C; high relative humidity (>70%) combined with dry leaf surfaces; shaded canopy environment.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "White to light gray talcum powder-like fungal patches on young foliage, terminal shoots, and developing fruit. Infected leaves curl upward, become brittle, and drop early. Fruit displays whitish circular patches and delayed ripening."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Prune foliage to increase canopy air circulation and light exposure. Avoid excessive nitrogen applications that promote overly dense flush growth."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Select open-canopy pruning styles. Remove and destroy infected sucker shoots during the growing season."
+        ],
+        "biological_organic": [
+          "Potassium bicarbonate sprays, neem oil (hydrophobic extract), or Bacillus amyloliquefaciens strain D747 applied at first visual sign."
+        ],
+        "chemical_active_ingredients": [
+          "DMI fungicides (Tebuconazole - FRAC 3), SDHI fungicides (Boscalid - FRAC 7), or QoI fungicides (Azoxystrobin - FRAC 11). Alternate FRAC classes every application."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_05: Cherry Powdery Mildew (cherry_powdery_mildew)\nPathogen Type: Fungus\nCausal Agent: Podosphaera clandestina\nFavorable Conditions: 15°C to 27°C; high relative humidity (>70%) combined with dry leaf surfaces; shaded canopy environment.\nVisual Symptoms: White to light gray talcum powder-like fungal patches on young foliage, terminal shoots, and developing fruit. Infected leaves curl upward, become brittle, and drop early. Fruit displays whitish circular patches and delayed ripening.\nPreventive Measures: Prune foliage to increase canopy air circulation and light exposure. Avoid excessive nitrogen applications that promote overly dense flush growth.\nRemedies & Management:\nCultural/Sanitation: Select open-canopy pruning styles. Remove and destroy infected sucker shoots during the growing season.\nBiological/Organic: Potassium bicarbonate sprays, neem oil (hydrophobic extract), or Bacillus amyloliquefaciens strain D747 applied at first visual sign.\nChemical Active Ingredients: DMI fungicides (Tebuconazole - FRAC 3), SDHI fungicides (Boscalid - FRAC 7), or QoI fungicides (Azoxystrobin - FRAC 11). Alternate FRAC classes every application."
+    },
+    {
+      "class_id": "class_06",
+      "class_index": 6,
+      "canonical_key": "cherry_healthy",
+      "crop_name": "Cherry",
+      "condition_name": "Cherry Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": false,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Well-drained loamy soil, full sunlight, dry canopy conditions during ripening.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Deep green leaf color, crisp dentate margins, absence of powder, leaf spots, or shot-hole perforations."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Apply copper hydroxide during late dormant period to suppress bacterial canker. Implement micro-sprinklers or drip systems to eliminate overhead canopy wetting. Apply balanced potassium post-harvest."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_06: Cherry Healthy (cherry_healthy)\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Well-drained loamy soil, full sunlight, dry canopy conditions during ripening.\nHealthy Leaf Baseline Indicators: Deep green leaf color, crisp dentate margins, absence of powder, leaf spots, or shot-hole perforations.\nPreventive & Proactive Crop Care Best Practices: Apply copper hydroxide during late dormant period to suppress bacterial canker. Implement micro-sprinklers or drip systems to eliminate overhead canopy wetting. Apply balanced potassium post-harvest.\nCrop 4: Corn / Maize (Zea mays)"
+    },
+    {
+      "class_id": "class_07",
+      "class_index": 7,
+      "canonical_key": "corn_cercospora_leaf_spot",
+      "crop_name": "Corn / Maize",
+      "condition_name": "Gray Leaf Spot / Cercospora Leaf Spot",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Cercospora zeae-maydis",
+      "favorable_conditions": {
+        "source_text": "25°C to 32°C; high relative humidity (>90%) for 12+ hours; continuous minimum-till continuous corn fields.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Small, tan spots with yellow halos expanding into long, narrow, rectangular lesions restricted by leaf veins. Lesions turn gray-brown under humid conditions as sporulation occurs, progressing from lower to upper leaves."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Rotate out of corn for a minimum of two years. Select hybrids with high genetic tolerance ratings. Till continuous-corn fields to bury infected residue."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Continuous field scouting from VT (tasseling) through R3 (milk stage). Avoid high-density planting that restricts lower canopy airflow."
+        ],
+        "biological_organic": [
+          "Foliar applications of bio-fungicides based on Trichoderma virens or Bacillus subtilis."
+        ],
+        "chemical_active_ingredients": [
+          "QoI fungicides (Pyraclostrobin - FRAC 11) blended with DMI fungicides (Prothioconazole - FRAC 3) or SDHI fungicides (Benzovindiflupyr - FRAC 7) applied at VT to R1 stage if threshold is met."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_07: Gray Leaf Spot / Cercospora Leaf Spot (corn_cercospora_leaf_spot)\nPathogen Type: Fungus\nCausal Agent: Cercospora zeae-maydis\nFavorable Conditions: 25°C to 32°C; high relative humidity (>90%) for 12+ hours; continuous minimum-till continuous corn fields.\nVisual Symptoms: Small, tan spots with yellow halos expanding into long, narrow, rectangular lesions restricted by leaf veins. Lesions turn gray-brown under humid conditions as sporulation occurs, progressing from lower to upper leaves.\nPreventive Measures: Rotate out of corn for a minimum of two years. Select hybrids with high genetic tolerance ratings. Till continuous-corn fields to bury infected residue.\nRemedies & Management:\nCultural/Sanitation: Continuous field scouting from VT (tasseling) through R3 (milk stage). Avoid high-density planting that restricts lower canopy airflow.\nBiological/Organic: Foliar applications of bio-fungicides based on Trichoderma virens or Bacillus subtilis.\nChemical Active Ingredients: QoI fungicides (Pyraclostrobin - FRAC 11) blended with DMI fungicides (Prothioconazole - FRAC 3) or SDHI fungicides (Benzovindiflupyr - FRAC 7) applied at VT to R1 stage if threshold is met."
+    },
+    {
+      "class_id": "class_08",
+      "class_index": 8,
+      "canonical_key": "corn_common_rust",
+      "crop_name": "Corn / Maize",
+      "condition_name": "Common Rust",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Puccinia sorghi",
+      "favorable_conditions": {
+        "source_text": "16°C to 23°C; cool, humid conditions with extended dew periods; high leaf wetness.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Small, powdery, cinnamon-brown oval to elongate pustules (uredinia) scattered across both upper and lower leaf surfaces. Pustules rupture the leaf epidermis, turning black (teliospores) as the crop matures."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant resistant hybrid varieties containing Rp resistance genes. Plant early to avoid late-season airborne spore loads coming from southern regions."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Destruction of alternative rust host (Oxalis species) surrounding field margins."
+        ],
+        "biological_organic": [
+          "Sulfur-based protective foliar sprays (primarily useful in small-scale organic corn production)."
+        ],
+        "chemical_active_ingredients": [
+          "Apply fungicides if pustules appear on upper leaves before silking. DMI fungicides (Propiconazole - FRAC 3) or QoI fungicides (Azoxystrobin - FRAC 11)."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_08: Common Rust (corn_common_rust)\nPathogen Type: Fungus\nCausal Agent: Puccinia sorghi\nFavorable Conditions: 16°C to 23°C; cool, humid conditions with extended dew periods; high leaf wetness.\nVisual Symptoms: Small, powdery, cinnamon-brown oval to elongate pustules (uredinia) scattered across both upper and lower leaf surfaces. Pustules rupture the leaf epidermis, turning black (teliospores) as the crop matures.\nPreventive Measures: Plant resistant hybrid varieties containing Rp resistance genes. Plant early to avoid late-season airborne spore loads coming from southern regions.\nRemedies & Management:\nCultural/Sanitation: Destruction of alternative rust host (Oxalis species) surrounding field margins.\nBiological/Organic: Sulfur-based protective foliar sprays (primarily useful in small-scale organic corn production).\nChemical Active Ingredients: Apply fungicides if pustules appear on upper leaves before silking. DMI fungicides (Propiconazole - FRAC 3) or QoI fungicides (Azoxystrobin - FRAC 11)."
+    },
+    {
+      "class_id": "class_09",
+      "class_index": 9,
+      "canonical_key": "corn_northern_leaf_blight",
+      "crop_name": "Corn / Maize",
+      "condition_name": "Northern Corn Leaf Blight",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Exserohilum turcicum (syn. Bipolaris zeicola)",
+      "favorable_conditions": {
+        "source_text": "18°C to 27°C; moderate temperatures with extended leaf wetness periods (6–18 hours); heavy morning dews.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Large, long, elliptical gray-green to tan lesions (\"cigar-shaped\"), 2.5 to 15 cm long. Dark, dirty-looking dust (spores) develops in the center of lesions under humid weather."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Utilize hybrids possessing multi-gene resistance (Ht1, Ht2, Ht3, or HtN). Implement a 2-year crop rotation with non-host crops (e.g., soybeans)."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Deep tillage to accelerate decomposition of crop debris in infected fields."
+        ],
+        "biological_organic": [
+          "Bio-fungicide spray regimes utilizing Bacillus amyloliquefaciens strain FZB24."
+        ],
+        "chemical_active_ingredients": [
+          "Triazoles (Tebuconazole - FRAC 3), Strobilurins (Picoxystrobin - FRAC 11), or mixed formulations applied at silking (V14 to R1) if disease manifests on the ear leaf or above."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_09: Northern Corn Leaf Blight (corn_northern_leaf_blight)\nPathogen Type: Fungus\nCausal Agent: Exserohilum turcicum (syn. Bipolaris zeicola)\nFavorable Conditions: 18°C to 27°C; moderate temperatures with extended leaf wetness periods (6–18 hours); heavy morning dews.\nVisual Symptoms: Large, long, elliptical gray-green to tan lesions (\"cigar-shaped\"), 2.5 to 15 cm long. Dark, dirty-looking dust (spores) develops in the center of lesions under humid weather.\nPreventive Measures: Utilize hybrids possessing multi-gene resistance (Ht1, Ht2, Ht3, or HtN). Implement a 2-year crop rotation with non-host crops (e.g., soybeans).\nRemedies & Management:\nCultural/Sanitation: Deep tillage to accelerate decomposition of crop debris in infected fields.\nBiological/Organic: Bio-fungicide spray regimes utilizing Bacillus amyloliquefaciens strain FZB24.\nChemical Active Ingredients: Triazoles (Tebuconazole - FRAC 3), Strobilurins (Picoxystrobin - FRAC 11), or mixed formulations applied at silking (V14 to R1) if disease manifests on the ear leaf or above."
+    },
+    {
+      "class_id": "class_10",
+      "class_index": 10,
+      "canonical_key": "corn_healthy",
+      "crop_name": "Corn / Maize",
+      "condition_name": "Corn Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": false,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Balanced nitrogen application, well-aerated soil, uniform heat unit accumulation (GDDs).",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Deep green leaf blades, clean leaf veins without rectangular tan margins, absence of powdery rust pustules or cigar-shaped blights."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Execute side-dress nitrogen management based on soil test readings. Maintain optimal planting densities (30,000–35,000 plants/acre depending on soil capacity) to eliminate intraspecific moisture stress."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_10: Corn Healthy (corn_healthy)\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Balanced nitrogen application, well-aerated soil, uniform heat unit accumulation (GDDs).\nHealthy Leaf Baseline Indicators: Deep green leaf blades, clean leaf veins without rectangular tan margins, absence of powdery rust pustules or cigar-shaped blights.\nPreventive & Proactive Crop Care Best Practices: Execute side-dress nitrogen management based on soil test readings. Maintain optimal planting densities (30,000–35,000 plants/acre depending on soil capacity) to eliminate intraspecific moisture stress.\nCrop 5: Grape (Vitis vinifera)"
+    },
+    {
+      "class_id": "class_11",
+      "class_index": 11,
+      "canonical_key": "grape_black_rot",
+      "crop_name": "Grape",
+      "condition_name": "Grape Black Rot",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Guignardia bidwellii (anamorph Phyllosticta ampelicida)",
+      "favorable_conditions": {
+        "source_text": "20°C to 27°C; leaf wetness requirement ranges from 6 hours (at 26°C) to 24 hours (at 10°C).",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Foliage shows small reddish-brown circular spots with dark brown margins and tiny black dots (pycnidia) arranged in rings. Infected berries turn purple-brown, shrivel into hard, black, wrinkled mummies that cling to the cluster stem."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Remove and destroy all mummified berries during winter pruning. Open canopy architecture via leaf pulling and shoot positioning."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Drop infected fruit clusters to the ground and disk into soil before spring bud break."
+        ],
+        "biological_organic": [
+          "Copper hydroxide mixed with hydrated lime (Bordeaux mixture) or bio-fungicides based on Bacillus subtilis."
+        ],
+        "chemical_active_ingredients": [
+          "Dithiocarbamates (Mancozeb - FRAC M03), DMI fungicides (Myclobutanil or Triadimefon - FRAC 3), or Strobilurins (Kresoxim-methyl - FRAC 11) applied from pre-bloom through 4–6 weeks post-bloom."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_11: Grape Black Rot (grape_black_rot)\nPathogen Type: Fungus\nCausal Agent: Guignardia bidwellii (anamorph Phyllosticta ampelicida)\nFavorable Conditions: 20°C to 27°C; leaf wetness requirement ranges from 6 hours (at 26°C) to 24 hours (at 10°C).\nVisual Symptoms: Foliage shows small reddish-brown circular spots with dark brown margins and tiny black dots (pycnidia) arranged in rings. Infected berries turn purple-brown, shrivel into hard, black, wrinkled mummies that cling to the cluster stem.\nPreventive Measures: Remove and destroy all mummified berries during winter pruning. Open canopy architecture via leaf pulling and shoot positioning.\nRemedies & Management:\nCultural/Sanitation: Drop infected fruit clusters to the ground and disk into soil before spring bud break.\nBiological/Organic: Copper hydroxide mixed with hydrated lime (Bordeaux mixture) or bio-fungicides based on Bacillus subtilis.\nChemical Active Ingredients: Dithiocarbamates (Mancozeb - FRAC M03), DMI fungicides (Myclobutanil or Triadimefon - FRAC 3), or Strobilurins (Kresoxim-methyl - FRAC 11) applied from pre-bloom through 4–6 weeks post-bloom."
+    },
+    {
+      "class_id": "class_12",
+      "class_index": 12,
+      "canonical_key": "grape_esca",
+      "crop_name": "Grape",
+      "condition_name": "Grape Esca / Black Measles",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus (Complex)",
+      "causal_agent": "Phaeomoniella chlamydospora, Phaeoacremonium aleophilum, Fomitiporia mediterranea",
+      "favorable_conditions": {
+        "source_text": "Hot summer weather (28°C–35°C) following rain events; mature vines (>8–10 years old) under drought stress.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "\"Tiger-stripe\" pattern on leaves (interveinal yellowing and necrosis surrounded by dark red or yellow borders). Berries display tiny dark purple/brown spots (\"black measles\") over the fruit skin and may crack or shrivel."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Minimize large pruning cuts. Apply wound sealant paint (containing fungicide or biological protectants) immediately after winter pruning. Delay pruning until late winter to minimize spore infection windows."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Mark infected vines in summer; prune them last. Double-pruning technique or trunk renewal (sprouting a new sucker from below the trunk lesion)."
+        ],
+        "biological_organic": [
+          "Paint pruning wounds with Trichoderma atroviride or Trichoderma harzianum suspensions immediately after cutting."
+        ],
+        "chemical_active_ingredients": [
+          "No effective systemic curative chemical sprays once wood is infected. Protect pruning wounds using topical thiophanate-methyl sprays or wound sealants."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_12: Grape Esca / Black Measles (grape_esca)\nPathogen Type: Fungus (Complex)\nCausal Agent: Phaeomoniella chlamydospora, Phaeoacremonium aleophilum, Fomitiporia mediterranea\nFavorable Conditions: Hot summer weather (28°C–35°C) following rain events; mature vines (>8–10 years old) under drought stress.\nVisual Symptoms: \"Tiger-stripe\" pattern on leaves (interveinal yellowing and necrosis surrounded by dark red or yellow borders). Berries display tiny dark purple/brown spots (\"black measles\") over the fruit skin and may crack or shrivel.\nPreventive Measures: Minimize large pruning cuts. Apply wound sealant paint (containing fungicide or biological protectants) immediately after winter pruning. Delay pruning until late winter to minimize spore infection windows.\nRemedies & Management:\nCultural/Sanitation: Mark infected vines in summer; prune them last. Double-pruning technique or trunk renewal (sprouting a new sucker from below the trunk lesion).\nBiological/Organic: Paint pruning wounds with Trichoderma atroviride or Trichoderma harzianum suspensions immediately after cutting.\nChemical Active Ingredients: No effective systemic curative chemical sprays once wood is infected. Protect pruning wounds using topical thiophanate-methyl sprays or wound sealants."
+    },
+    {
+      "class_id": "class_13",
+      "class_index": 13,
+      "canonical_key": "grape_leaf_blight",
+      "crop_name": "Grape",
+      "condition_name": "Grape Leaf Blight / Isariopsis Leaf Spot",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Pseudocercospora vitis (syn. Isariopsis clavispora)",
+      "favorable_conditions": {
+        "source_text": "22°C to 30°C; late-season warm, humid environments with dense, unpruned canopy structure.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Irregular, dark brown to dull red lesions on leaf upper surfaces. The underside of leaf spots develops a olive-gray to black velvety fungal mat composed of erect conidiophores. Severe leaf dropping occurs late in the season."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Keep canopy open by removing basal leaves around fruit zones. Improve vineyard drainage and row orientation to catch prevailing winds."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Destroy fallen leaves in late autumn via burning or deep plowing to diminish overwintering chlamydospores."
+        ],
+        "biological_organic": [
+          "Fixed copper sprays or copper oxychloride applied during summer maintenance sprays."
+        ],
+        "chemical_active_ingredients": [
+          "Copper hydroxide (FRAC M01), Mancozeb (FRAC M03), or Strobilurin/DMI combinations (Pyraclostrobin + Tebuconazole - FRAC 11+3)."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_13: Grape Leaf Blight / Isariopsis Leaf Spot (grape_leaf_blight)\nPathogen Type: Fungus\nCausal Agent: Pseudocercospora vitis (syn. Isariopsis clavispora)\nFavorable Conditions: 22°C to 30°C; late-season warm, humid environments with dense, unpruned canopy structure.\nVisual Symptoms: Irregular, dark brown to dull red lesions on leaf upper surfaces. The underside of leaf spots develops a olive-gray to black velvety fungal mat composed of erect conidiophores. Severe leaf dropping occurs late in the season.\nPreventive Measures: Keep canopy open by removing basal leaves around fruit zones. Improve vineyard drainage and row orientation to catch prevailing winds.\nRemedies & Management:\nCultural/Sanitation: Destroy fallen leaves in late autumn via burning or deep plowing to diminish overwintering chlamydospores.\nBiological/Organic: Fixed copper sprays or copper oxychloride applied during summer maintenance sprays.\nChemical Active Ingredients: Copper hydroxide (FRAC M01), Mancozeb (FRAC M03), or Strobilurin/DMI combinations (Pyraclostrobin + Tebuconazole - FRAC 11+3)."
+    },
+    {
+      "class_id": "class_14",
+      "class_index": 14,
+      "canonical_key": "grape_healthy",
+      "crop_name": "Grape",
+      "condition_name": "Grape Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": false,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Sunny, dry Mediterranean climate conditions, well-drained gravelly/sloped soils, canopy management.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Broad green leaves with clean margins, free from interveinal chlorosis, tiger-striping, brown circular pycnidia, or powdery coats."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Execute regular canopy shoot-tying, lateral shoot removal, and selective leaf pulling around clusters. Maintain targeted vine nutrition using petiole analysis at bloom."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_14: Grape Healthy (grape_healthy)\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Sunny, dry Mediterranean climate conditions, well-drained gravelly/sloped soils, canopy management.\nHealthy Leaf Baseline Indicators: Broad green leaves with clean margins, free from interveinal chlorosis, tiger-striping, brown circular pycnidia, or powdery coats.\nPreventive & Proactive Crop Care Best Practices: Execute regular canopy shoot-tying, lateral shoot removal, and selective leaf pulling around clusters. Maintain targeted vine nutrition using petiole analysis at bloom.\nCrop 6: Orange (Citrus spp.)"
+    },
+    {
+      "class_id": "class_15",
+      "class_index": 15,
+      "canonical_key": "orange_haunglongbing",
+      "crop_name": "Orange",
+      "condition_name": "Orange Huanglongbing / Citrus Greening",
+      "is_healthy": false,
+      "is_single_class_crop": true,
+      "pathogen_type": "Bacterium (Vectored)",
+      "causal_agent": "Candidatus Liberibacter asiaticus (vectored by Asian Citrus Psyllid, Diaphorina citri)",
+      "favorable_conditions": {
+        "source_text": "Warm conditions (20°C–30°C) supporting vector populations; continuous flush growth cycles.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Asymmetrical, blotchy mottle on leaves (does not follow leaf veins, distinguishing it from zinc deficiency). Veins become yellow, corky, and swollen. Fruit remains small, lopsided, green at the stylar end (\"greening\"), with bitter, off-flavor juice and aborted seeds."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Use certified pathogen-free nursery stock. Monitor for Asian Citrus Psyllid vector using yellow sticky traps. Establish area-wide vector management (AWM) programs with adjacent groves."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Immediately eradicate and push out confirmed infected trees to reduce field inoculum vectors."
+        ],
+        "biological_organic": [
+          "Release beneficial parasitoid wasps (Tamarixia radiata) to suppress psyllid vector populations. Apply horticultural oils to destroy psyllid eggs."
+        ],
+        "chemical_active_ingredients": [
+          "Focus on psyllid vector control: Neonicotinoids (Imidacloprid, Thiamethoxam - IRAC 4A), Pyrethroids (Fenpropathrin - IRAC 3A), or Diamides (Cyantraniliprole - IRAC 28). Rotate IRAC modes of action across flush cycles."
+        ]
+      },
+      "single_class_disclaimer": "Notice: Orange is classified under a single-class model scope (class_15). The system identifies Huanglongbing symptoms, but cannot categorize healthy citrus or alternative diseases (e.g., Citrus Canker, Black Spot).",
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_15: Orange Huanglongbing / Citrus Greening (orange_haunglongbing) — Single-Class Crop\nPathogen Type: Bacterium (Vectored)\nCausal Agent: Candidatus Liberibacter asiaticus (vectored by Asian Citrus Psyllid, Diaphorina citri)\nFavorable Conditions: Warm conditions (20°C–30°C) supporting vector populations; continuous flush growth cycles.\nVisual Symptoms: Asymmetrical, blotchy mottle on leaves (does not follow leaf veins, distinguishing it from zinc deficiency). Veins become yellow, corky, and swollen. Fruit remains small, lopsided, green at the stylar end (\"greening\"), with bitter, off-flavor juice and aborted seeds.\nPreventive Measures: Use certified pathogen-free nursery stock. Monitor for Asian Citrus Psyllid vector using yellow sticky traps. Establish area-wide vector management (AWM) programs with adjacent groves.\nRemedies & Management:\nCultural/Sanitation: Immediately eradicate and push out confirmed infected trees to reduce field inoculum vectors.\nBiological/Organic: Release beneficial parasitoid wasps (Tamarixia radiata) to suppress psyllid vector populations. Apply horticultural oils to destroy psyllid eggs.\nChemical Active Ingredients: Focus on psyllid vector control: Neonicotinoids (Imidacloprid, Thiamethoxam - IRAC 4A), Pyrethroids (Fenpropathrin - IRAC 3A), or Diamides (Cyantraniliprole - IRAC 28). Rotate IRAC modes of action across flush cycles.\nSingle-Class Caveat Note: Notice: Orange is classified under a single-class model scope (class_15). The system identifies Huanglongbing symptoms, but cannot categorize healthy citrus or alternative diseases (e.g., Citrus Canker, Black Spot).\nCrop 7: Peach (Prunus persica)"
+    },
+    {
+      "class_id": "class_16",
+      "class_index": 16,
+      "canonical_key": "peach_bacterial_spot",
+      "crop_name": "Peach",
+      "condition_name": "Peach Bacterial Spot",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Bacterium",
+      "causal_agent": "Xanthomonas arboricola pv. pruni",
+      "favorable_conditions": {
+        "source_text": "24°C to 30°C; windy, warm conditions with driving rain, high humidity, and sandy soils prone to blowing grit.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Small, water-soaked, angular purple-brown spots on leaves, concentrated along leaf tips and midribs. Centers of spots dry up and drop out, creating a \"shot-hole\" appearance. Leaves yellow and drop. Fruit displays pitted, cracking, dark brown lesions with gumming."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant resistant varieties (e.g., Candor, Reliance, Sentinel). Avoid planting orchards on light, sandy soils prone to wind erosion. Establish windbreaks around orchard perimeters."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Avoid overhead sprinkler irrigation. Maintain balanced tree nutrition; avoid over-application of nitrogen."
+        ],
+        "biological_organic": [
+          "Low rates of copper octanoate or copper sulfate applied at frequent intervals during early spring flush."
+        ],
+        "chemical_active_ingredients": [
+          "Preventive applications of Oxytetracycline (FRAC 41) or Copper Hydroxide (FRAC M01) mixed with hydrated lime (to prevent phytotoxicity) applied from bud break through shuck-split."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_16: Peach Bacterial Spot (peach_bacterial_spot)\nPathogen Type: Bacterium\nCausal Agent: Xanthomonas arboricola pv. pruni\nFavorable Conditions: 24°C to 30°C; windy, warm conditions with driving rain, high humidity, and sandy soils prone to blowing grit.\nVisual Symptoms: Small, water-soaked, angular purple-brown spots on leaves, concentrated along leaf tips and midribs. Centers of spots dry up and drop out, creating a \"shot-hole\" appearance. Leaves yellow and drop. Fruit displays pitted, cracking, dark brown lesions with gumming.\nPreventive Measures: Plant resistant varieties (e.g., Candor, Reliance, Sentinel). Avoid planting orchards on light, sandy soils prone to wind erosion. Establish windbreaks around orchard perimeters.\nRemedies & Management:\nCultural/Sanitation: Avoid overhead sprinkler irrigation. Maintain balanced tree nutrition; avoid over-application of nitrogen.\nBiological/Organic: Low rates of copper octanoate or copper sulfate applied at frequent intervals during early spring flush.\nChemical Active Ingredients: Preventive applications of Oxytetracycline (FRAC 41) or Copper Hydroxide (FRAC M01) mixed with hydrated lime (to prevent phytotoxicity) applied from bud break through shuck-split."
+    },
+    {
+      "class_id": "class_17",
+      "class_index": 17,
+      "canonical_key": "peach_healthy",
+      "crop_name": "Peach",
+      "condition_name": "Peach Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": false,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Well-drained soil (pH 6.0–6.5), full sun exposure, cold chilling-hour accumulation during winter.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Lanceolate, rich-green foliage with clean, un-pitted leaf surfaces, free of shot-holes, leaf curl distortion, or brown rot lesions."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Apply late-fall/early-spring copper sprays for leaf curl control (Taphrina deformans). Perform open-center (V-shape) pruning for sunlight penetration. Maintain soil moisture using drip lines."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_17: Peach Healthy (peach_healthy)\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Well-drained soil (pH 6.0–6.5), full sun exposure, cold chilling-hour accumulation during winter.\nHealthy Leaf Baseline Indicators: Lanceolate, rich-green foliage with clean, un-pitted leaf surfaces, free of shot-holes, leaf curl distortion, or brown rot lesions.\nPreventive & Proactive Crop Care Best Practices: Apply late-fall/early-spring copper sprays for leaf curl control (Taphrina deformans). Perform open-center (V-shape) pruning for sunlight penetration. Maintain soil moisture using drip lines.\nCrop 8: Bell Pepper (Capsicum annuum)"
+    },
+    {
+      "class_id": "class_18",
+      "class_index": 18,
+      "canonical_key": "pepper_bell_bacterial_spot",
+      "crop_name": "Bell Pepper",
+      "condition_name": "Bell Pepper Bacterial Spot",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Bacterium",
+      "causal_agent": "Xanthomonas campestris pv. vesicatoria (and related Xanthomonas species)",
+      "favorable_conditions": {
+        "source_text": "24°C to 30°C; high relative humidity (>85%); splashing rainfall or overhead irrigation.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Small, yellow-green circular spots on leaves expanding up to 3 mm, turning dark brown with water-soaked borders. Lesions coalesce, causing leaf scorch, yellowing, and severe defoliation. Fruit shows raised, rough, scab-like brown spots."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Use certified disease-free, hot-water-treated seeds. Implement a 2-to-3-year rotation away from solanaceous crops. Eliminate nightshade weed hosts."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Utilize drip irrigation rather than overhead sprinklers. Avoid working in fields when foliage is wet."
+        ],
+        "biological_organic": [
+          "Copper hydroxide co-applied with Bacillus subtilis or bacteriophages specific to Xanthomonas campestris."
+        ],
+        "chemical_active_ingredients": [
+          "Copper formulations (FRAC M01) tank-mixed with Mancozeb (FRAC M03) to increase soluble copper efficacy against copper-tolerant strains. Actigard (Acibenzolar-S-methyl - FRAC P01) for systemic acquired resistance induction."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_18: Bell Pepper Bacterial Spot (pepper_bell_bacterial_spot)\nPathogen Type: Bacterium\nCausal Agent: Xanthomonas campestris pv. vesicatoria (and related Xanthomonas species)\nFavorable Conditions: 24°C to 30°C; high relative humidity (>85%); splashing rainfall or overhead irrigation.\nVisual Symptoms: Small, yellow-green circular spots on leaves expanding up to 3 mm, turning dark brown with water-soaked borders. Lesions coalesce, causing leaf scorch, yellowing, and severe defoliation. Fruit shows raised, rough, scab-like brown spots.\nPreventive Measures: Use certified disease-free, hot-water-treated seeds. Implement a 2-to-3-year rotation away from solanaceous crops. Eliminate nightshade weed hosts.\nRemedies & Management:\nCultural/Sanitation: Utilize drip irrigation rather than overhead sprinklers. Avoid working in fields when foliage is wet.\nBiological/Organic: Copper hydroxide co-applied with Bacillus subtilis or bacteriophages specific to Xanthomonas campestris.\nChemical Active Ingredients: Copper formulations (FRAC M01) tank-mixed with Mancozeb (FRAC M03) to increase soluble copper efficacy against copper-tolerant strains. Actigard (Acibenzolar-S-methyl - FRAC P01) for systemic acquired resistance induction."
+    },
+    {
+      "class_id": "class_19",
+      "class_index": 19,
+      "canonical_key": "pepper_bell_healthy",
+      "crop_name": "Bell Pepper",
+      "condition_name": "Bell Pepper Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": false,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Warm soil temperatures (18°C–28°C), consistent moisture retention, balanced potassium/calcium ratio.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Broad, smooth, dark green leaves with uniform coloration; no shot-holes, dark scabs, yellow mottling, or edge necrosis."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Utilize plastic mulch for soil moisture management and weed suppression. Apply calcium nitrate through fertigation to prevent blossom end rot. Scout regularly for aphids and thrips."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_19: Bell Pepper Healthy (pepper_bell_healthy)\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Warm soil temperatures (18°C–28°C), consistent moisture retention, balanced potassium/calcium ratio.\nHealthy Leaf Baseline Indicators: Broad, smooth, dark green leaves with uniform coloration; no shot-holes, dark scabs, yellow mottling, or edge necrosis.\nPreventive & Proactive Crop Care Best Practices: Utilize plastic mulch for soil moisture management and weed suppression. Apply calcium nitrate through fertigation to prevent blossom end rot. Scout regularly for aphids and thrips.\nCrop 9: Potato (Solanum tuberosum)"
+    },
+    {
+      "class_id": "class_20",
+      "class_index": 20,
+      "canonical_key": "potato_early_blight",
+      "crop_name": "Potato",
+      "condition_name": "Potato Early Blight",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Alternaria solani",
+      "favorable_conditions": {
+        "source_text": "24°C to 29°C; alternating wet and dry conditions; nitrogen/potassium-deficient, stressed, or aging crops.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Dark brown to black circular lesions on older lower leaves displaying concentric rings (\"target-board\" pattern). Spots are surrounded by narrow chlorotic halos. Lesions coalesce causing leaf senescence, though leaves remain attached to the stem."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant certified seed tubers. Apply adequate nitrogen and potassium fertility based on petiole sampling. Practice a 3-year crop rotation."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Destroy infected field residue post-harvest. Irrigate early in the morning so canopy dries within 2–3 hours."
+        ],
+        "biological_organic": [
+          "Bio-fungicides containing Bacillus amyloliquefaciens or bio-sulfur foliar drenches."
+        ],
+        "chemical_active_ingredients": [
+          "Protectants (Chlorothalonil - FRAC M05, Mancozeb - FRAC M03). Systemics: DMI (Difenoconazole - FRAC 3), SDHI (Boscalid - FRAC 7), or Qoi (Azoxystrobin - FRAC 11) applied at initial lesion onset."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_20: Potato Early Blight (potato_early_blight)\nPathogen Type: Fungus\nCausal Agent: Alternaria solani\nFavorable Conditions: 24°C to 29°C; alternating wet and dry conditions; nitrogen/potassium-deficient, stressed, or aging crops.\nVisual Symptoms: Dark brown to black circular lesions on older lower leaves displaying concentric rings (\"target-board\" pattern). Spots are surrounded by narrow chlorotic halos. Lesions coalesce causing leaf senescence, though leaves remain attached to the stem.\nPreventive Measures: Plant certified seed tubers. Apply adequate nitrogen and potassium fertility based on petiole sampling. Practice a 3-year crop rotation.\nRemedies & Management:\nCultural/Sanitation: Destroy infected field residue post-harvest. Irrigate early in the morning so canopy dries within 2–3 hours.\nBiological/Organic: Bio-fungicides containing Bacillus amyloliquefaciens or bio-sulfur foliar drenches.\nChemical Active Ingredients: Protectants (Chlorothalonil - FRAC M05, Mancozeb - FRAC M03). Systemics: DMI (Difenoconazole - FRAC 3), SDHI (Boscalid - FRAC 7), or Qoi (Azoxystrobin - FRAC 11) applied at initial lesion onset."
+    },
+    {
+      "class_id": "class_21",
+      "class_index": 21,
+      "canonical_key": "potato_late_blight",
+      "crop_name": "Potato",
+      "condition_name": "Potato Late Blight",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Oomycete",
+      "causal_agent": "Phytophthora infestans",
+      "favorable_conditions": {
+        "source_text": "15°C to 21°C; high relative humidity (>90%); prolonged leaf wetness (cool, rainy, cloudy weather).",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Large, irregular, water-soaked, dark brown to purplish-black lesions starting on leaf tips or margins. A delicate white downy mildew growth appears on the lower leaf surface surrounding the lesion under humid conditions. Stems rot quickly; tubers show reddish-brown dry rot beneath the skin."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant certified late-blight-free seed. Destroy cull piles before planting. Plant resistant varieties (e.g., Defender, Jacqueline Lee)."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Kill vines completely (using desiccants) 2–3 weeks before harvest to prevent tuber contamination during lifting."
+        ],
+        "biological_organic": [
+          "Copper octanoate or copper sulfate sprays applied strictly on a 5-day preventive schedule."
+        ],
+        "chemical_active_ingredients": [
+          "Systemic Oomycete-specific fungicides: Fluazinam (FRAC 29), Cyazofamid (FRAC 21), Mandipropamid (FRAC 40), or Propamocarb (FRAC 28). Tank-mix with protectants like Chlorothalonil (FRAC M05)."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_21: Potato Late Blight (potato_late_blight)\nPathogen Type: Oomycete\nCausal Agent: Phytophthora infestans\nFavorable Conditions: 15°C to 21°C; high relative humidity (>90%); prolonged leaf wetness (cool, rainy, cloudy weather).\nVisual Symptoms: Large, irregular, water-soaked, dark brown to purplish-black lesions starting on leaf tips or margins. A delicate white downy mildew growth appears on the lower leaf surface surrounding the lesion under humid conditions. Stems rot quickly; tubers show reddish-brown dry rot beneath the skin.\nPreventive Measures: Plant certified late-blight-free seed. Destroy cull piles before planting. Plant resistant varieties (e.g., Defender, Jacqueline Lee).\nRemedies & Management:\nCultural/Sanitation: Kill vines completely (using desiccants) 2–3 weeks before harvest to prevent tuber contamination during lifting.\nBiological/Organic: Copper octanoate or copper sulfate sprays applied strictly on a 5-day preventive schedule.\nChemical Active Ingredients: Systemic Oomycete-specific fungicides: Fluazinam (FRAC 29), Cyazofamid (FRAC 21), Mandipropamid (FRAC 40), or Propamocarb (FRAC 28). Tank-mix with protectants like Chlorothalonil (FRAC M05)."
+    },
+    {
+      "class_id": "class_22",
+      "class_index": 22,
+      "canonical_key": "potato_healthy",
+      "crop_name": "Potato",
+      "condition_name": "Potato Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": false,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Cool night temperatures (12°C–18°C), loose well-drained loamy soil, consistent soil moisture.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Robust compound leaves with dark green leaflets, completely free from target rings, white lower mold, or marginal leaf necrosis."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Maintain proper hilling to protect developing tubers from sun exposure and airborne spores. Monitor irrigation using soil moisture probes. Scout weekly for Colorado potato beetle and potato leafhopper."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_22: Potato Healthy (potato_healthy)\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Cool night temperatures (12°C–18°C), loose well-drained loamy soil, consistent soil moisture.\nHealthy Leaf Baseline Indicators: Robust compound leaves with dark green leaflets, completely free from target rings, white lower mold, or marginal leaf necrosis.\nPreventive & Proactive Crop Care Best Practices: Maintain proper hilling to protect developing tubers from sun exposure and airborne spores. Monitor irrigation using soil moisture probes. Scout weekly for Colorado potato beetle and potato leafhopper.\nCrop 10: Raspberry (Rubus idaeus)"
+    },
+    {
+      "class_id": "class_23",
+      "class_index": 23,
+      "canonical_key": "raspberry_healthy",
+      "crop_name": "Raspberry",
+      "condition_name": "Raspberry Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": true,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Cool temperate climate, deep sandy-loam soil rich in organic matter (pH 6.0–6.8), drip irrigation.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Clean, trifoliate to pentafoliate vibrant green leaves with silver-white undersides, showing no leaf spots, cane lesions, or yellow rust pustules."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Support canes with trellis wires to maintain open canopy airflow. Prune out spent floricanes immediately post-harvest at soil level. Apply organic mulch to keep shallow roots cool."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": "Notice: Raspberry is classified under a single-class model scope (class_23). The vision model verifies healthy foliage baseline, but cannot evaluate unmodeled diseases (e.g., Raspberry Spur Blight, Yellow Rust, Phytophthora Root Rot).",
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_23: Raspberry Healthy (raspberry_healthy) — Single-Class Crop\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Cool temperate climate, deep sandy-loam soil rich in organic matter (pH 6.0–6.8), drip irrigation.\nHealthy Leaf Baseline Indicators: Clean, trifoliate to pentafoliate vibrant green leaves with silver-white undersides, showing no leaf spots, cane lesions, or yellow rust pustules.\nPreventive & Proactive Crop Care Best Practices: Support canes with trellis wires to maintain open canopy airflow. Prune out spent floricanes immediately post-harvest at soil level. Apply organic mulch to keep shallow roots cool.\nSingle-Class Caveat Note: Notice: Raspberry is classified under a single-class model scope (class_23). The vision model verifies healthy foliage baseline, but cannot evaluate unmodeled diseases (e.g., Raspberry Spur Blight, Yellow Rust, Phytophthora Root Rot).\nCrop 11: Soybean (Glycine max)"
+    },
+    {
+      "class_id": "class_24",
+      "class_index": 24,
+      "canonical_key": "soybean_healthy",
+      "crop_name": "Soybean",
+      "condition_name": "Soybean Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": true,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Warm soil (15°C+ at planting), neutral soil pH (6.3–6.8), balanced soil phosphorus and potassium reserves.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Trifoliate leaves with light-to-dark green uniform surfaces, completely free from interveinal chlorosis, frog-eye spots, or white mold sclerotia."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Inoculate seed with Bradyrhizobium japonicum for optimum nitrogen fixation. Utilize no-till or reduced-till strategies to conserve soil moisture while avoiding soil compaction zones."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": "Notice: Soybean is classified under a single-class model scope (class_24). The model validates healthy tissue, but cannot diagnose unmodeled soybean pathologies (e.g., Frogeye Leaf Spot, Sudden Death Syndrome, Asian Soybean Rust).",
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_24: Soybean Healthy (soybean_healthy) — Single-Class Crop\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Warm soil (15°C+ at planting), neutral soil pH (6.3–6.8), balanced soil phosphorus and potassium reserves.\nHealthy Leaf Baseline Indicators: Trifoliate leaves with light-to-dark green uniform surfaces, completely free from interveinal chlorosis, frog-eye spots, or white mold sclerotia.\nPreventive & Proactive Crop Care Best Practices: Inoculate seed with Bradyrhizobium japonicum for optimum nitrogen fixation. Utilize no-till or reduced-till strategies to conserve soil moisture while avoiding soil compaction zones.\nSingle-Class Caveat Note: Notice: Soybean is classified under a single-class model scope (class_24). The model validates healthy tissue, but cannot diagnose unmodeled soybean pathologies (e.g., Frogeye Leaf Spot, Sudden Death Syndrome, Asian Soybean Rust).\nCrop 12: Squash (Cucurbita spp.)"
+    },
+    {
+      "class_id": "class_25",
+      "class_index": 25,
+      "canonical_key": "squash_powdery_mildew",
+      "crop_name": "Squash",
+      "condition_name": "Squash Powdery Mildew",
+      "is_healthy": false,
+      "is_single_class_crop": true,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Podosphaera xanthii (syn. Sphaerotheca fuliginea) and Erysiphe cichoracearum",
+      "favorable_conditions": {
+        "source_text": "20°C to 27°C; high relative humidity at night followed by dry day conditions; dense foliage shading lower leaves.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "White, talcum-powder-like circular spots appearing first on lower, older leaves and petioles. Lesions expand to cover upper and lower leaf surfaces completely. Affected leaves turn yellow, brown, dry up, and die, exposing fruit to sunscald."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant resistant or tolerant cultivars (e.g., Magician, Success PM). Provide wide plant spacing (1.5–2 meters) to encourage wind movement through the canopy."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Remove infected crown leaves early in disease onset. Destroy post-harvest crop vines immediately."
+        ],
+        "biological_organic": [
+          "Apply potassium bicarbonate, sulfur dusts, horticultural oils, or Reynoutria sachalinensis (giant knotweed extract)."
+        ],
+        "chemical_active_ingredients": [
+          "DMI fungicides (Myclobutanil - FRAC 3), SDHI fungicides (Penthiopyrad - FRAC 7), or Quinoxyfen (FRAC 13). Rotate FRAC groups to manage high resistance potential."
+        ]
+      },
+      "single_class_disclaimer": "Notice: Squash is classified under a single-class model scope (class_25). The engine identifies Powdery Mildew, but cannot assess healthy squash baseline or alternate cucurbit diseases (e.g., Downy Mildew, Gummy Stem Blight).",
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_25: Squash Powdery Mildew (squash_powdery_mildew) — Single-Class Crop\nPathogen Type: Fungus\nCausal Agent: Podosphaera xanthii (syn. Sphaerotheca fuliginea) and Erysiphe cichoracearum\nFavorable Conditions: 20°C to 27°C; high relative humidity at night followed by dry day conditions; dense foliage shading lower leaves.\nVisual Symptoms: White, talcum-powder-like circular spots appearing first on lower, older leaves and petioles. Lesions expand to cover upper and lower leaf surfaces completely. Affected leaves turn yellow, brown, dry up, and die, exposing fruit to sunscald.\nPreventive Measures: Plant resistant or tolerant cultivars (e.g., Magician, Success PM). Provide wide plant spacing (1.5–2 meters) to encourage wind movement through the canopy.\nRemedies & Management:\nCultural/Sanitation: Remove infected crown leaves early in disease onset. Destroy post-harvest crop vines immediately.\nBiological/Organic: Apply potassium bicarbonate, sulfur dusts, horticultural oils, or Reynoutria sachalinensis (giant knotweed extract).\nChemical Active Ingredients: DMI fungicides (Myclobutanil - FRAC 3), SDHI fungicides (Penthiopyrad - FRAC 7), or Quinoxyfen (FRAC 13). Rotate FRAC groups to manage high resistance potential.\nSingle-Class Caveat Note: Notice: Squash is classified under a single-class model scope (class_25). The engine identifies Powdery Mildew, but cannot assess healthy squash baseline or alternate cucurbit diseases (e.g., Downy Mildew, Gummy Stem Blight).\nCrop 13: Strawberry (Fragaria × ananassa)"
+    },
+    {
+      "class_id": "class_26",
+      "class_index": 26,
+      "canonical_key": "strawberry_leaf_scorch",
+      "crop_name": "Strawberry",
+      "condition_name": "Strawberry Leaf Scorch",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Diplocarpon earlianum (anamorph Marssonina fragariae)",
+      "favorable_conditions": {
+        "source_text": "18°C to 25°C; prolonged leaf wetness (>9 hours); overhead sprinkler irrigation.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Numerous small, irregular, dark purple to purplish-red spots on the upper leaf surface. Unlike leaf spot, the centers of scorch spots remain dark purple (no white center). Spots coalesce, causing the leaf tissue between spots to turn purple, dry up, and turn brown (\"scorched\" appearance)."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant resistant varieties (e.g., Allstar, Honeoye). Utilize drip irrigation underneath plastic mulch beds. Maintain wide plant spacing."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Renovate strawberry beds after harvest by mowing old foliage and removing leaf debris."
+        ],
+        "biological_organic": [
+          "Apply bio-fungicides based on Bacillus subtilis or copper octanoate early in spring prior to bloom."
+        ],
+        "chemical_active_ingredients": [
+          "Protectants (Captan - FRAC M04, Thiram - FRAC M03) or Systemics (Thiophanate-methyl - FRAC 1 or Pyraclostrobin - FRAC 11) applied during early growth flushes."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_26: Strawberry Leaf Scorch (strawberry_leaf_scorch)\nPathogen Type: Fungus\nCausal Agent: Diplocarpon earlianum (anamorph Marssonina fragariae)\nFavorable Conditions: 18°C to 25°C; prolonged leaf wetness (>9 hours); overhead sprinkler irrigation.\nVisual Symptoms: Numerous small, irregular, dark purple to purplish-red spots on the upper leaf surface. Unlike leaf spot, the centers of scorch spots remain dark purple (no white center). Spots coalesce, causing the leaf tissue between spots to turn purple, dry up, and turn brown (\"scorched\" appearance).\nPreventive Measures: Plant resistant varieties (e.g., Allstar, Honeoye). Utilize drip irrigation underneath plastic mulch beds. Maintain wide plant spacing.\nRemedies & Management:\nCultural/Sanitation: Renovate strawberry beds after harvest by mowing old foliage and removing leaf debris.\nBiological/Organic: Apply bio-fungicides based on Bacillus subtilis or copper octanoate early in spring prior to bloom.\nChemical Active Ingredients: Protectants (Captan - FRAC M04, Thiram - FRAC M03) or Systemics (Thiophanate-methyl - FRAC 1 or Pyraclostrobin - FRAC 11) applied during early growth flushes."
+    },
+    {
+      "class_id": "class_27",
+      "class_index": 27,
+      "canonical_key": "strawberry_healthy",
+      "crop_name": "Strawberry",
+      "condition_name": "Strawberry Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": false,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "Well-drained raised beds, rich organic compost, drip fertigation, pH 5.8–6.2.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Deep green, glossy trifoliate leaves with clean serrated edges, free of purple spotting, leaf scorch, or powdery white under-coats."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Mulch with clean straw to eliminate soil splash on leaves and fruit. Maintain steady drip irrigation to avoid plant moisture stress during berry fill."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_27: Strawberry Healthy (strawberry_healthy)\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: Well-drained raised beds, rich organic compost, drip fertigation, pH 5.8–6.2.\nHealthy Leaf Baseline Indicators: Deep green, glossy trifoliate leaves with clean serrated edges, free of purple spotting, leaf scorch, or powdery white under-coats.\nPreventive & Proactive Crop Care Best Practices: Mulch with clean straw to eliminate soil splash on leaves and fruit. Maintain steady drip irrigation to avoid plant moisture stress during berry fill.\nCrop 14: Tomato (Solanum lycopersicum)"
+    },
+    {
+      "class_id": "class_28",
+      "class_index": 28,
+      "canonical_key": "tomato_bacterial_spot",
+      "crop_name": "Tomato",
+      "condition_name": "Tomato Bacterial Spot",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Bacterium",
+      "causal_agent": "Xanthomonas vesicatoria, X. euvesicatoria, X. gardneri, X. perforans",
+      "favorable_conditions": {
+        "source_text": "24°C to 30°C; high relative humidity; wind-driven splashing rain; overhead irrigation.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Small, dark brown to black circular spots (<3 mm) on leaves, often surrounded by a yellow halo. Spots on leaf margins cause edge burn. Centers of spots may crack. Fruit displays raised, scab-like, dark spots with water-soaked margins."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant certified disease-free seed and transplants. Avoid planting tomatoes in fields previously used for peppers or tomatoes within 2 years."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Work in fields only when foliage is dry. Sanitize stakes, cages, and pruning shears between rows."
+        ],
+        "biological_organic": [
+          "Foliar spray of bacteriophage formulations specific to Xanthomonas or Bacillus subtilis strain QST 713."
+        ],
+        "chemical_active_ingredients": [
+          "Fixed Copper (FRAC M01) tank-mixed with Mancozeb (FRAC M03) or Actigard (Acibenzolar-S-methyl - FRAC P01) applied preventively starting at transplanting."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_28: Tomato Bacterial Spot (tomato_bacterial_spot)\nPathogen Type: Bacterium\nCausal Agent: Xanthomonas vesicatoria, X. euvesicatoria, X. gardneri, X. perforans\nFavorable Conditions: 24°C to 30°C; high relative humidity; wind-driven splashing rain; overhead irrigation.\nVisual Symptoms: Small, dark brown to black circular spots (<3 mm) on leaves, often surrounded by a yellow halo. Spots on leaf margins cause edge burn. Centers of spots may crack. Fruit displays raised, scab-like, dark spots with water-soaked margins.\nPreventive Measures: Plant certified disease-free seed and transplants. Avoid planting tomatoes in fields previously used for peppers or tomatoes within 2 years.\nRemedies & Management:\nCultural/Sanitation: Work in fields only when foliage is dry. Sanitize stakes, cages, and pruning shears between rows.\nBiological/Organic: Foliar spray of bacteriophage formulations specific to Xanthomonas or Bacillus subtilis strain QST 713.\nChemical Active Ingredients: Fixed Copper (FRAC M01) tank-mixed with Mancozeb (FRAC M03) or Actigard (Acibenzolar-S-methyl - FRAC P01) applied preventively starting at transplanting."
+    },
+    {
+      "class_id": "class_29",
+      "class_index": 29,
+      "canonical_key": "tomato_early_blight",
+      "crop_name": "Tomato",
+      "condition_name": "Tomato Early Blight",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Alternaria solani / Alternaria linariae",
+      "favorable_conditions": {
+        "source_text": "24°C to 29°C; heavy dews, frequent rain, high humidity alternating with dry periods; stressed vines with heavy fruit load.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Dark brown to black spots on older lower leaves displaying concentric rings (\"target pattern\"). Yellowing occurs around lesions. Leaf progresses to complete necrosis, dropping prematurely, exposing fruit to sunscald. Dark, sunken lesions form at stem base."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Stake and tie tomato vines to keep foliage off soil. Apply plastic or organic mulch over soil beds. Practice 3-year crop rotation."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Prune out lower leaves (up to 12 inches off ground) once first flower cluster sets to eliminate soil splash pathway."
+        ],
+        "biological_organic": [
+          "Bio-fungicide containing Bacillus amyloliquefaciens strain D747 or copper hydroxide."
+        ],
+        "chemical_active_ingredients": [
+          "Chlorothalonil (FRAC M05), Mancozeb (FRAC M03), Azoxystrobin (FRAC 11), Difenoconazole (FRAC 3), or Fluxapyroxad (FRAC 7). Apply on 7-to-10-day schedules."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_29: Tomato Early Blight (tomato_early_blight)\nPathogen Type: Fungus\nCausal Agent: Alternaria solani / Alternaria linariae\nFavorable Conditions: 24°C to 29°C; heavy dews, frequent rain, high humidity alternating with dry periods; stressed vines with heavy fruit load.\nVisual Symptoms: Dark brown to black spots on older lower leaves displaying concentric rings (\"target pattern\"). Yellowing occurs around lesions. Leaf progresses to complete necrosis, dropping prematurely, exposing fruit to sunscald. Dark, sunken lesions form at stem base.\nPreventive Measures: Stake and tie tomato vines to keep foliage off soil. Apply plastic or organic mulch over soil beds. Practice 3-year crop rotation.\nRemedies & Management:\nCultural/Sanitation: Prune out lower leaves (up to 12 inches off ground) once first flower cluster sets to eliminate soil splash pathway.\nBiological/Organic: Bio-fungicide containing Bacillus amyloliquefaciens strain D747 or copper hydroxide.\nChemical Active Ingredients: Chlorothalonil (FRAC M05), Mancozeb (FRAC M03), Azoxystrobin (FRAC 11), Difenoconazole (FRAC 3), or Fluxapyroxad (FRAC 7). Apply on 7-to-10-day schedules."
+    },
+    {
+      "class_id": "class_30",
+      "class_index": 30,
+      "canonical_key": "tomato_late_blight",
+      "crop_name": "Tomato",
+      "condition_name": "Tomato Late Blight",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Oomycete",
+      "causal_agent": "Phytophthora infestans",
+      "favorable_conditions": {
+        "source_text": "15°C to 22°C; cool, foggy, wet weather; relative humidity near 100%. Rapidly destructive.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Large, irregular, water-soaked, pale-green to dark brown lesions rapidly expanding from leaf edges. White, cottony fungal-like growth appears on the leaf underside under high moisture. Stems show brown/black greasy lesions. Fruit develops firm, brown, greasy-looking surface rot."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant resistant varieties (e.g., Defiant, Iron Lady, Mountain Merit). Eliminate volunteer potato and tomato plants in proximity."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Immediately pull up, bag, and destroy infected vines to halt spore dispersal to nearby fields."
+        ],
+        "biological_organic": [
+          "Fixed copper formulations applied strictly preventive prior to rain events."
+        ],
+        "chemical_active_ingredients": [
+          "Oomycete-targeted chemistries: Cyazofamid (FRAC 21), Mandipropamid (FRAC 40), Cymoxanil (FRAC 27), or Fluazinam (FRAC 29). Tank-mix with protective Chlorothalonil (FRAC M05)."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_30: Tomato Late Blight (tomato_late_blight)\nPathogen Type: Oomycete\nCausal Agent: Phytophthora infestans\nFavorable Conditions: 15°C to 22°C; cool, foggy, wet weather; relative humidity near 100%. Rapidly destructive.\nVisual Symptoms: Large, irregular, water-soaked, pale-green to dark brown lesions rapidly expanding from leaf edges. White, cottony fungal-like growth appears on the leaf underside under high moisture. Stems show brown/black greasy lesions. Fruit develops firm, brown, greasy-looking surface rot.\nPreventive Measures: Plant resistant varieties (e.g., Defiant, Iron Lady, Mountain Merit). Eliminate volunteer potato and tomato plants in proximity.\nRemedies & Management:\nCultural/Sanitation: Immediately pull up, bag, and destroy infected vines to halt spore dispersal to nearby fields.\nBiological/Organic: Fixed copper formulations applied strictly preventive prior to rain events.\nChemical Active Ingredients: Oomycete-targeted chemistries: Cyazofamid (FRAC 21), Mandipropamid (FRAC 40), Cymoxanil (FRAC 27), or Fluazinam (FRAC 29). Tank-mix with protective Chlorothalonil (FRAC M05)."
+    },
+    {
+      "class_id": "class_31",
+      "class_index": 31,
+      "canonical_key": "tomato_leaf_mold",
+      "crop_name": "Tomato",
+      "condition_name": "Tomato Leaf Mold",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Passalora fulva (syn. Fulvia fulva, Cladosporium fulvum)",
+      "favorable_conditions": {
+        "source_text": "20°C to 25°C; relative humidity >85%; poorly ventilated greenhouse or high-tunnel structures.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Pale green to bright yellow spots with indefinite margins on upper leaf surfaces. Corresponding lower leaf surfaces develop dense, velvety, olive-green to pale brown fungal spore mats. Leaves roll up, wither, and drop."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Maintain relative humidity below 85% in greenhouse settings using horizontal airflow (HAF) fans and venting. Use resistant leaf mold cultivars."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Space plants generously. Prune lower canopy foliage to maximize greenhouse ventilation."
+        ],
+        "biological_organic": [
+          "Bacillus subtilis or bio-fungicides based on Gliocladium catenulatum."
+        ],
+        "chemical_active_ingredients": [
+          "Chlorothalonil (FRAC M05), Difenoconazole (FRAC 3), Cyprodinil + Fludioxonil (FRAC 9+12), or Copper Hydroxide (FRAC M01)."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_31: Tomato Leaf Mold (tomato_leaf_mold)\nPathogen Type: Fungus\nCausal Agent: Passalora fulva (syn. Fulvia fulva, Cladosporium fulvum)\nFavorable Conditions: 20°C to 25°C; relative humidity >85%; poorly ventilated greenhouse or high-tunnel structures.\nVisual Symptoms: Pale green to bright yellow spots with indefinite margins on upper leaf surfaces. Corresponding lower leaf surfaces develop dense, velvety, olive-green to pale brown fungal spore mats. Leaves roll up, wither, and drop.\nPreventive Measures: Maintain relative humidity below 85% in greenhouse settings using horizontal airflow (HAF) fans and venting. Use resistant leaf mold cultivars.\nRemedies & Management:\nCultural/Sanitation: Space plants generously. Prune lower canopy foliage to maximize greenhouse ventilation.\nBiological/Organic: Bacillus subtilis or bio-fungicides based on Gliocladium catenulatum.\nChemical Active Ingredients: Chlorothalonil (FRAC M05), Difenoconazole (FRAC 3), Cyprodinil + Fludioxonil (FRAC 9+12), or Copper Hydroxide (FRAC M01)."
+    },
+    {
+      "class_id": "class_32",
+      "class_index": 32,
+      "canonical_key": "tomato_septoria_leaf_spot",
+      "crop_name": "Tomato",
+      "condition_name": "Tomato Septoria Leaf Spot",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Septoria lycopersici",
+      "favorable_conditions": {
+        "source_text": "20°C to 25°C; prolonged rainfall, overhead irrigation, wet leaf surfaces.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Numerous small, circular spots (1.5 to 3 mm wide) on lower leaves with dark brown borders and ash-gray or off-white centers. Tiny black specks (pycnidia) are visible in the gray center of each spot using a hand lens. Leaves turn yellow, dry up, and fall off."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Enforce a 3-year crop rotation away from solanaceous plants. Mulch row beds to prevent spore splashback from soil. Avoid overhead watering."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Strip infected lower leaves off vines early in disease progression. Deep plow crop residue post-harvest."
+        ],
+        "biological_organic": [
+          "Copper octanoate or sulfur-based preventive sprays."
+        ],
+        "chemical_active_ingredients": [
+          "Chlorothalonil (FRAC M05), Mancozeb (FRAC M03), Propiconazole (FRAC 3), or Azoxystrobin (FRAC 11)."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_32: Tomato Septoria Leaf Spot (tomato_septoria_leaf_spot)\nPathogen Type: Fungus\nCausal Agent: Septoria lycopersici\nFavorable Conditions: 20°C to 25°C; prolonged rainfall, overhead irrigation, wet leaf surfaces.\nVisual Symptoms: Numerous small, circular spots (1.5 to 3 mm wide) on lower leaves with dark brown borders and ash-gray or off-white centers. Tiny black specks (pycnidia) are visible in the gray center of each spot using a hand lens. Leaves turn yellow, dry up, and fall off.\nPreventive Measures: Enforce a 3-year crop rotation away from solanaceous plants. Mulch row beds to prevent spore splashback from soil. Avoid overhead watering.\nRemedies & Management:\nCultural/Sanitation: Strip infected lower leaves off vines early in disease progression. Deep plow crop residue post-harvest.\nBiological/Organic: Copper octanoate or sulfur-based preventive sprays.\nChemical Active Ingredients: Chlorothalonil (FRAC M05), Mancozeb (FRAC M03), Propiconazole (FRAC 3), or Azoxystrobin (FRAC 11)."
+    },
+    {
+      "class_id": "class_33",
+      "class_index": 33,
+      "canonical_key": "tomato_spider_mites",
+      "crop_name": "Tomato",
+      "condition_name": "Two-Spotted Spider Mite Damage",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Mite / Pest",
+      "causal_agent": "Tetranychus urticae",
+      "favorable_conditions": {
+        "source_text": "27°C to 38°C; hot, dry, dusty environmental conditions; drought-stressed plants.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Fine white to yellow stippling or specks appearing on leaf upper surfaces. Underneath leaves, fine silken webbing is visible. As populations explode, leaves turn bronze, dry out, become papery, and drop."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Keep field perimeter roadways watered to diminish dust accumulation. Avoid broad-spectrum insecticide sprays (e.g., pyrethroids) that kill natural mite predators."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Overhead water wash of lower leaves to physically disrupt webs and lower dust levels (in small plots). Keep crops fully irrigated."
+        ],
+        "biological_organic": [
+          "Release predatory mites (Phytoseiulus persimilis or Neoseiulus californicus). Spray insecticidal soaps, neem oil, or rosemary oil extracts."
+        ],
+        "chemical_active_ingredients": [
+          "Selective miticides: Abamectin (IRAC 6), Bifenazate (IRAC 20D), Spiromesifen (IRAC 23), or Etoxazole (IRAC 10B). Rotate IRAC groups to prevent rapid resistance."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_33: Two-Spotted Spider Mite Damage (tomato_spider_mites)\nPathogen Type: Mite / Pest\nCausal Agent: Tetranychus urticae\nFavorable Conditions: 27°C to 38°C; hot, dry, dusty environmental conditions; drought-stressed plants.\nVisual Symptoms: Fine white to yellow stippling or specks appearing on leaf upper surfaces. Underneath leaves, fine silken webbing is visible. As populations explode, leaves turn bronze, dry out, become papery, and drop.\nPreventive Measures: Keep field perimeter roadways watered to diminish dust accumulation. Avoid broad-spectrum insecticide sprays (e.g., pyrethroids) that kill natural mite predators.\nRemedies & Management:\nCultural/Sanitation: Overhead water wash of lower leaves to physically disrupt webs and lower dust levels (in small plots). Keep crops fully irrigated.\nBiological/Organic: Release predatory mites (Phytoseiulus persimilis or Neoseiulus californicus). Spray insecticidal soaps, neem oil, or rosemary oil extracts.\nChemical Active Ingredients: Selective miticides: Abamectin (IRAC 6), Bifenazate (IRAC 20D), Spiromesifen (IRAC 23), or Etoxazole (IRAC 10B). Rotate IRAC groups to prevent rapid resistance."
+    },
+    {
+      "class_id": "class_34",
+      "class_index": 34,
+      "canonical_key": "tomato_target_spot",
+      "crop_name": "Tomato",
+      "condition_name": "Tomato Target Spot",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Fungus",
+      "causal_agent": "Corynespora cassiicola",
+      "favorable_conditions": {
+        "source_text": "20°C to 28°C; high moisture and dew periods; warm humid days.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Small, water-soaked pinpoint spots on leaves expanding into circular, brown lesions with distinct light brown centers and dark brown margins. Lesions grow up to 1 cm, developing target-like concentric rings. Leaves yellow and drop. Stem and fruit lesions are dark and sunken."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Ensure adequate crop spacing. Avoid overlapping production cycles in adjacent fields. Practice strict sanitation of plant stakes."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Prune lower leaves to reduce relative humidity inside the lower vine canopy."
+        ],
+        "biological_organic": [
+          "Bio-fungicide sprays based on Bacillus amyloliquefaciens strain QST 713."
+        ],
+        "chemical_active_ingredients": [
+          "Chlorothalonil (FRAC M05), Fluxapyroxad + Pyraclostrobin (FRAC 7+11), or Difenoconazole + Azoxystrobin (FRAC 3+11)."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_34: Tomato Target Spot (tomato_target_spot)\nPathogen Type: Fungus\nCausal Agent: Corynespora cassiicola\nFavorable Conditions: 20°C to 28°C; high moisture and dew periods; warm humid days.\nVisual Symptoms: Small, water-soaked pinpoint spots on leaves expanding into circular, brown lesions with distinct light brown centers and dark brown margins. Lesions grow up to 1 cm, developing target-like concentric rings. Leaves yellow and drop. Stem and fruit lesions are dark and sunken.\nPreventive Measures: Ensure adequate crop spacing. Avoid overlapping production cycles in adjacent fields. Practice strict sanitation of plant stakes.\nRemedies & Management:\nCultural/Sanitation: Prune lower leaves to reduce relative humidity inside the lower vine canopy.\nBiological/Organic: Bio-fungicide sprays based on Bacillus amyloliquefaciens strain QST 713.\nChemical Active Ingredients: Chlorothalonil (FRAC M05), Fluxapyroxad + Pyraclostrobin (FRAC 7+11), or Difenoconazole + Azoxystrobin (FRAC 3+11)."
+    },
+    {
+      "class_id": "class_35",
+      "class_index": 35,
+      "canonical_key": "tomato_yellow_leaf_curl",
+      "crop_name": "Tomato",
+      "condition_name": "Tomato Yellow Leaf Curl Virus / TYLCV",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Virus (Vectored)",
+      "causal_agent": "Tomato Yellow Leaf Curl Virus (Begomovirus vectored by Silverleaf Whitefly, Bemisia tabaci)",
+      "favorable_conditions": {
+        "source_text": "High temperatures favoring high whitefly populations; warm dry seasons.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Severe stunting of whole plant. Leaves curl upward and inward, exhibiting marked interveinal chlorosis and yellowing along leaf margins. Leaf blades become small, puckered, and leathery. Flowers drop prematurely, leading to severe yield loss."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Use TYLCV-resistant varieties (e.g., Tycoon, Tribeca, SV8336TD). Install insect-proof mesh (50-mesh) on greenhouse vents. Reflective silver mulches to repel whiteflies."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Rogue out infected young plants immediately; place in sealed plastic bags to prevent vector escape."
+        ],
+        "biological_organic": [
+          "Apply Beauveria bassiana or neem oil to manage whitefly populations. Introduce parasitic wasps (Encarsia formosa)."
+        ],
+        "chemical_active_ingredients": [
+          "Vector management targeting whiteflies: Systemic Neonicotinoids (Dinotefuran, Imidacloprid - IRAC 4A), Spirotetramat (IRAC 23), or Cyantraniliprole (IRAC 28)."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_35: Tomato Yellow Leaf Curl Virus / TYLCV (tomato_yellow_leaf_curl)\nPathogen Type: Virus (Vectored)\nCausal Agent: Tomato Yellow Leaf Curl Virus (Begomovirus vectored by Silverleaf Whitefly, Bemisia tabaci)\nFavorable Conditions: High temperatures favoring high whitefly populations; warm dry seasons.\nVisual Symptoms: Severe stunting of whole plant. Leaves curl upward and inward, exhibiting marked interveinal chlorosis and yellowing along leaf margins. Leaf blades become small, puckered, and leathery. Flowers drop prematurely, leading to severe yield loss.\nPreventive Measures: Use TYLCV-resistant varieties (e.g., Tycoon, Tribeca, SV8336TD). Install insect-proof mesh (50-mesh) on greenhouse vents. Reflective silver mulches to repel whiteflies.\nRemedies & Management:\nCultural/Sanitation: Rogue out infected young plants immediately; place in sealed plastic bags to prevent vector escape.\nBiological/Organic: Apply Beauveria bassiana or neem oil to manage whitefly populations. Introduce parasitic wasps (Encarsia formosa).\nChemical Active Ingredients: Vector management targeting whiteflies: Systemic Neonicotinoids (Dinotefuran, Imidacloprid - IRAC 4A), Spirotetramat (IRAC 23), or Cyantraniliprole (IRAC 28)."
+    },
+    {
+      "class_id": "class_36",
+      "class_index": 36,
+      "canonical_key": "tomato_mosaic_virus",
+      "crop_name": "Tomato",
+      "condition_name": "Tomato Mosaic Virus / ToMV",
+      "is_healthy": false,
+      "is_single_class_crop": false,
+      "pathogen_type": "Virus (Mechanically Transmitted)",
+      "causal_agent": "Tomato Mosaic Virus (Tobamovirus)",
+      "favorable_conditions": {
+        "source_text": "Easily transmitted mechanically through hands, tools, clothing, seeds, and soil contact; no insect vector required.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Mottled dark and light green \"mosaic\" patterns on leaves. Leaves may become narrow, distorted, or strap-like (\"fern-leaf\" appearance). Fruit shows internal brown necrosis, uneven ripening, and surface bronzing. Plant growth is stunted."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Plant ToMV-resistant tomato varieties (designated with 'T' or 'ToMV'). Use certified virus-free seed (heat-treated)."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [
+          "Wash hands with milk or 20% non-fat dry milk solution before handling plants (inactivates virus). Sanitize pruners and stakes in 10% trisodium phosphate (TSP) solution. No chemical cures exist once infected."
+        ],
+        "biological_organic": [
+          "Plant resistance elicitors (e.g., chitosan sprays) may reduce severity if applied early."
+        ],
+        "chemical_active_ingredients": [
+          "None (Viruses cannot be cured with chemical sprays). Immediately pull up and destroy infected plants."
+        ]
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_36: Tomato Mosaic Virus / ToMV (tomato_mosaic_virus)\nPathogen Type: Virus (Mechanically Transmitted)\nCausal Agent: Tomato Mosaic Virus (Tobamovirus)\nFavorable Conditions: Easily transmitted mechanically through hands, tools, clothing, seeds, and soil contact; no insect vector required.\nVisual Symptoms: Mottled dark and light green \"mosaic\" patterns on leaves. Leaves may become narrow, distorted, or strap-like (\"fern-leaf\" appearance). Fruit shows internal brown necrosis, uneven ripening, and surface bronzing. Plant growth is stunted.\nPreventive Measures: Plant ToMV-resistant tomato varieties (designated with 'T' or 'ToMV'). Use certified virus-free seed (heat-treated).\nRemedies & Management:\nCultural/Sanitation: Wash hands with milk or 20% non-fat dry milk solution before handling plants (inactivates virus). Sanitize pruners and stakes in 10% trisodium phosphate (TSP) solution. No chemical cures exist once infected.\nBiological/Organic: Plant resistance elicitors (e.g., chitosan sprays) may reduce severity if applied early.\nChemical Active Ingredients: None (Viruses cannot be cured with chemical sprays). Immediately pull up and destroy infected plants."
+    },
+    {
+      "class_id": "class_37",
+      "class_index": 37,
+      "canonical_key": "tomato_healthy",
+      "crop_name": "Tomato",
+      "condition_name": "Tomato Healthy",
+      "is_healthy": true,
+      "is_single_class_crop": false,
+      "pathogen_type": "Healthy Baseline",
+      "causal_agent": "N/A",
+      "favorable_conditions": {
+        "source_text": "21°C–27°C, well-drained loamy soil (pH 6.2–6.8), consistent drip irrigation, balanced N-P-K-Ca nutrition.",
+        "temperature_range_c": null,
+        "humidity_moisture_triggers": null
+      },
+      "visual_symptoms": [
+        "Deep green compound leaves, smooth leaf structure without puckering, target rings, white lower mold, fine webbing, or edge burn."
+      ],
+      "differential_diagnosis_notes": "",
+      "preventive_measures": [
+        "Maintain consistent moisture via drip irrigation to prevent blossom end rot. Execute weekly staking and suckering. Apply balanced fertigation rich in calcium and potassium during fruit set."
+      ],
+      "remedies_and_management": {
+        "cultural_sanitation": [],
+        "biological_organic": [],
+        "chemical_active_ingredients": []
+      },
+      "single_class_disclaimer": null,
+      "safety_notice": "Chemical advice requires verification of local product registration, restrictions, pre-harvest interval, and re-entry interval with local agricultural extension services.",
+      "source_text": "class_37: Tomato Healthy (tomato_healthy)\nPathogen Type: Healthy Baseline\nCausal Agent: N/A\nFavorable Conditions: 21°C–27°C, well-drained loamy soil (pH 6.2–6.8), consistent drip irrigation, balanced N-P-K-Ca nutrition.\nHealthy Leaf Baseline Indicators: Deep green compound leaves, smooth leaf structure without puckering, target rings, white lower mold, fine webbing, or edge burn.\nPreventive & Proactive Crop Care Best Practices: Maintain consistent moisture via drip irrigation to prevent blossom end rot. Execute weekly staking and suckering. Apply balanced fertigation rich in calcium and potassium during fruit set."
+    }
+  ],
+  "differential_diagnosis": [
+    {
+      "classes": [
+        "class_29",
+        "class_32"
+      ],
+      "target_and_lookalikes": "Tomato Early Blight (class_29) vs. Septoria Leaf Spot (class_32)",
+      "visual_indicators": "Early Blight: Large spots (up to 12 mm) with prominent concentric rings (\"target board\") & wide chlorotic halo.Septoria: Small spots (1.5–3 mm) with distinct ash-gray center containing tiny black dots (pycnidia).",
+      "field_environment_differences": "Early Blight: Heavy fruit load phase, nutrient-stressed plants.Septoria: High wetness duration, splashing rain in dense canopy.",
+      "field_verification_action": "Use a 10x hand lens on the center of the spot. If tiny black pimples (pycnidia) are present, it is Septoria."
+    },
+    {
+      "classes": [
+        "class_29",
+        "class_34"
+      ],
+      "target_and_lookalikes": "Tomato Early Blight (class_29) vs. Target Spot (class_34)",
+      "visual_indicators": "Early Blight: Target rings tend to start on lower leaves; spots turn black/brown.Target Spot: Light brown centers; spots appear anywhere in middle-to-upper canopy with less pronounced yellow halos.",
+      "field_environment_differences": "Early Blight: Alternating wet/dry, nitrogen deficiency.Target Spot: Warm, very humid tropical/subtropical environments.",
+      "field_verification_action": "Check upper canopy leaves. If circular light-tan spots with fine rings appear without heavy lower-leaf drop, suspect Target Spot."
+    },
+    {
+      "classes": [
+        "class_29",
+        "class_30"
+      ],
+      "target_and_lookalikes": "Tomato Late Blight (class_30) vs. Early Blight (class_29)",
+      "visual_indicators": "Late Blight: Water-soaked, dark green to purplish brown lesions expanding rapidly from tips; white cottony mold on underside.Early Blight: Dry, dark brown target spots restricted by leaf tissue.",
+      "field_environment_differences": "Late Blight: Cool (15°C–21°C), foggy, rainy weather.Early Blight: Warm (24°C–29°C) conditions.",
+      "field_verification_action": "Inspect underside of leaf under moist morning conditions. White downy growth confirms Late Blight."
+    },
+    {
+      "classes": [
+        "class_20",
+        "class_21"
+      ],
+      "target_and_lookalikes": "Potato Early Blight (class_20) vs. Potato Late Blight (class_21)",
+      "visual_indicators": "Early Blight: Concentric ring brown spots on aging lower foliage.Late Blight: Large greasy brown/black lesions on stems and leaf tips; rapid collapse of foliage.",
+      "field_environment_differences": "Early Blight: Warm, alternating wet/dry conditions.Late Blight: Cool, persistently wet/foggy weather.",
+      "field_verification_action": "Examine stem tissue and leaf margins. Greasy stem lesions and fast collapse indicate Late Blight."
+    },
+    {
+      "classes": [
+        "class_07",
+        "class_09"
+      ],
+      "target_and_lookalikes": "Corn Gray Leaf Spot (class_07) vs. Northern Corn Leaf Blight (class_09)",
+      "visual_indicators": "Gray Leaf Spot: Strictly rectangular, tan to gray spots bounded by leaf veins.NCLB: Long, elliptical, cigar-shaped gray-green lesions (2.5–15 cm) crossing leaf veins.",
+      "field_environment_differences": "Gray Leaf Spot: Warm (25°C–32°C), high humidity.NCLB: Moderate (18°C–27°C), heavy dews.",
+      "field_verification_action": "Observe spot shape relative to leaf veins. Blocky/rectangular spots = Gray Leaf Spot; long cigar shapes = NCLB."
+    },
+    {
+      "classes": [
+        "class_07",
+        "class_08"
+      ],
+      "target_and_lookalikes": "Corn Common Rust (class_08) vs. Gray Leaf Spot (class_07)",
+      "visual_indicators": "Common Rust: Raised, powdery, cinnamon-brown oval pustules that rupture the leaf surface.Gray Leaf Spot: Flat, non-powdery rectangular lesions.",
+      "field_environment_differences": "Rust: Airborne wind-driven spores from cool southern areas.Gray Leaf Spot: Residue-borne, warm humid minimum-till fields.",
+      "field_verification_action": "Wipe leaf surface with a white tissue. If a brownish powder rubs off, it is Common Rust."
+    }
+  ],
+  "provenance_note": "The supplied document contains no agricultural citations or product-label references. Its knowledge is preserved verbatim for review; this import is not an independent agronomic verification."
+}

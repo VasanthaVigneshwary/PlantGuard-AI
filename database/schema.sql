@@ -137,7 +137,9 @@ ALTER SEQUENCE public.application_rates_id_seq OWNED BY public.application_rates
 CREATE TABLE public.causes (
     id integer NOT NULL,
     name character varying(150) NOT NULL,
-    description text
+    description text,
+    source_url text,
+    verified boolean DEFAULT false NOT NULL
 );
 
 
@@ -302,8 +304,40 @@ CREATE TABLE public.diseases (
     crop_id integer NOT NULL,
     name character varying(150) NOT NULL,
     description text,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    source_url text,
+    verified boolean DEFAULT false NOT NULL
 );
+
+-- User-provided Document 2 knowledge is stored verbatim and remains unverified
+-- until each record is reviewed against a trusted agricultural source.
+CREATE TABLE public.disease_knowledge_profiles (
+    class_id character varying(8) NOT NULL,
+    canonical_key character varying(100) NOT NULL,
+    payload jsonb NOT NULL,
+    source_document text NOT NULL,
+    source_sha256 character(64) NOT NULL,
+    payload_sha256 character(64) NOT NULL,
+    source_url text,
+    source_verified boolean DEFAULT false NOT NULL,
+    reviewer_notes text,
+    reviewed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT disease_knowledge_profiles_pkey PRIMARY KEY (class_id),
+    CONSTRAINT disease_knowledge_profiles_canonical_key_key UNIQUE (canonical_key),
+    CONSTRAINT disease_knowledge_profiles_class_id_check
+        CHECK (((class_id)::text ~ '^class_(0[0-9]|[12][0-9]|3[0-7])$'::text)),
+    CONSTRAINT disease_knowledge_profiles_source_sha256_check
+        CHECK (((source_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT disease_knowledge_profiles_payload_sha256_check
+        CHECK (((payload_sha256)::text ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT disease_knowledge_profiles_verification_check
+        CHECK ((NOT source_verified) OR (source_url IS NOT NULL AND reviewer_notes IS NOT NULL AND reviewed_at IS NOT NULL))
+);
+
+CREATE INDEX idx_disease_knowledge_profiles_canonical_key
+    ON public.disease_knowledge_profiles USING btree (canonical_key);
 
 
 --
@@ -406,7 +440,9 @@ ALTER SEQUENCE public.predictions_id_seq OWNED BY public.predictions.id;
 CREATE TABLE public.prevention (
     id integer NOT NULL,
     title character varying(200) NOT NULL,
-    description text
+    description text,
+    source_url text,
+    verified boolean DEFAULT false NOT NULL
 );
 
 
@@ -437,7 +473,9 @@ ALTER SEQUENCE public.prevention_id_seq OWNED BY public.prevention.id;
 CREATE TABLE public.symptoms (
     id integer NOT NULL,
     name character varying(150) NOT NULL,
-    description text
+    description text,
+    source_url text,
+    verified boolean DEFAULT false NOT NULL
 );
 
 
@@ -473,7 +511,9 @@ CREATE TABLE public.treatments (
     description text,
     instructions text,
     precautions text,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    source_url text,
+    verified boolean DEFAULT false NOT NULL
 );
 
 

@@ -28,6 +28,12 @@ const onlySourcedForDisease = (items, diseaseId) =>
     : [];
 
 export function getDisplayableDiseaseGuidance(result) {
+  if (result?.confidence_tier && result.confidence_tier !== "HIGH_CONFIDENCE") {
+    return { about: null, symptoms: [], causes: [], treatments: [], prevention: [] };
+  }
+  if (result?.diagnosis_suppressed === true) {
+    return { about: null, symptoms: [], causes: [], treatments: [], prevention: [] };
+  }
   const diseaseId = result?.disease?.id;
   if (!Number.isInteger(diseaseId) || diseaseId <= 0) {
     return { about: null, symptoms: [], causes: [], treatments: [], prevention: [] };
@@ -38,7 +44,7 @@ export function getDisplayableDiseaseGuidance(result) {
     about: hasTrustedDiseaseSource(disease, diseaseId) ? disease.description : null,
     symptoms: onlySourcedForDisease(result.symptoms, diseaseId),
     causes: onlySourcedForDisease(result.causes, diseaseId),
-    treatments: result.is_healthy || result.uncertainty_warning
+    treatments: result.is_healthy || result.is_uncertain || result.uncertain
       ? []
       : onlySourcedForDisease(result.treatments, diseaseId),
     prevention: onlySourcedForDisease(result.prevention, diseaseId),
@@ -47,6 +53,6 @@ export function getDisplayableDiseaseGuidance(result) {
 
 export function getGuidanceUnavailableMessage(language) {
   return language === "ta"
-    ? "இந்த தகவலுக்கு சரிபார்க்கப்பட்ட ஆதாரம் இணைக்கப்படவில்லை. இதைப் பயன்படுத்துவதற்கு முன் தகுதியான வேளாண் நிபுணரிடம் உறுதிப்படுத்தவும்."
-    : "No verified source is attached to this knowledge-base entry. Confirm it with a qualified agricultural expert before relying on it.";
+    ? "இந்த விவரத்திற்கு சரிபார்க்கப்பட்ட ஆதாரம் இன்னும் இல்லை. சிகிச்சைக்காக இதைப் பயன்படுத்த வேண்டாம்; உள்ளூர் வேளாண் நிபுணரிடம் உறுதிப்படுத்தவும்."
+    : "A source-checked entry is not available for this detail yet. Do not use it as treatment advice; confirm with a qualified local agricultural expert.";
 }

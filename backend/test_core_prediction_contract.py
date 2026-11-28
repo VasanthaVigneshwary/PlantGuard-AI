@@ -46,11 +46,53 @@ class CorePredictionContractTests(unittest.TestCase):
         result = predict.predict_disease(self.image_path, top_k=3)
         self.assertIn(result["disease"], predict.get_class_names())
         self.assertEqual(len(result["top_predictions"]), 3)
+        self.assertRegex(result["class_id"], r"^class_\d{2}$")
+        self.assertTrue(result["canonical_key"])
         for item in result["top_predictions"]:
             self.assertTrue(item["class"])
             self.assertTrue(item["display_name"])
+            self.assertTrue(item["class_id"])
+            self.assertTrue(item["canonical_key"])
             self.assertIsInstance(item["score"], float)
             self.assertEqual(item["score_type"], "uncalibrated_model_score")
+
+    def test_document_confidence_tiers_and_single_class_threshold(self):
+        class FakeSession:
+            def __init__(self, probabilities):
+                self.probabilities = np.asarray(probabilities, dtype=np.float32)
+
+            def get_inputs(self):
+                return [type("Input", (), {"name": "input"})()]
+
+            def run(self, _outputs, _inputs):
+                return [np.log(self.probabilities)[None, :]]
+
+        def distribution(top_index, top_probability, second_index, second_probability):
+            values = np.full(38, (1.0-top_probability-second_probability)/36, dtype=np.float32)
+            values[top_index] = top_probability
+            values[second_index] = second_probability
+            return values
+
+        cases = [
+            (distribution(29, 0.82, 32, 0.10), "HIGH_CONFIDENCE", False, False),
+            (distribution(29, 0.60, 32, 0.30), "MODERATE_AMBIGUOUS", True, False),
+            (distribution(29, 0.44, 32, 0.35), "LOW_CONFIDENCE_OOD", True, True),
+            (distribution(4, 0.84, 3, 0.10), "LOW_CONFIDENCE_OOD", True, True),
+            (distribution(4, 0.86, 3, 0.08), "HIGH_CONFIDENCE", False, False),
+        ]
+        for probabilities, tier, uncertain, suppressed in cases:
+            with self.subTest(tier=tier, top=float(probabilities.max())):
+                with patch.object(predict, "get_inference_session", return_value=FakeSession(probabilities)):
+                    result = predict.predict_disease(self.image_path, top_k=3)
+                self.assertEqual(result["confidence_tier"], tier)
+                self.assertEqual(result["is_uncertain"], uncertain)
+                self.assertEqual(result["diagnosis_suppressed"], suppressed)
+                self.assertEqual(result["diagnosis_accepted"], tier == "HIGH_CONFIDENCE")
+                if tier == "LOW_CONFIDENCE_OOD":
+                    self.assertTrue(result["ood_flag"])
+                    self.assertIn("not a validated OOD detector", result["ood_detection_method"])
+                if result["is_single_class_crop"]:
+                    self.assertTrue(result["single_class_disclaimer"])
 
     def test_low_model_score_sets_uncertain_without_claiming_calibration(self):
         class FakeSession:
@@ -113,6 +155,55 @@ class CorePredictionContractTests(unittest.TestCase):
         self.assertTrue(all({"class", "display_name", "score"} <= item.keys() for item in body["top_predictions"]))
         inference.assert_called_once()
         self.assertEqual(inference.call_args.kwargs.get("top_k"), 3)
+
+    def test_upload_response_adds_document_handshake_and_withholds_ambiguous_guidance(self):
+        fake_result = {
+            "disease": "Tomato___Early_blight", "class_id": "class_29",
+            "canonical_key": "tomato_early_blight", "crop": "Tomato",
+            "condition": "Early blight", "is_healthy": False,
+            "is_single_class_crop": False, "is_uncertain": True,
+            "confidence": 60.0, "confidence_margin": 0.3,
+            "confidence_tier": "MODERATE_AMBIGUOUS",
+            "diagnosis_action": "RETURN_TOP_K_RECAPTURE_PROMPT",
+            "diagnosis_accepted": False, "diagnosis_suppressed": False,
+            "ood_flag": False, "status": "Moderate confidence result. Consider verifying the symptoms.",
+            "uncertainty_warning": "Please re-take a closer photo.",
+            "top_predictions": [{
+                "class_id": "class_29", "canonical_key": "tomato_early_blight",
+                "class": "Tomato___Early_blight", "display_name": "Tomato — Early blight",
+                "crop": "Tomato", "condition": "Early blight", "score": 60.0,
+                "confidence": 60.0, "score_type": "uncalibrated_model_score",
+            }],
+        }
+        disease_data = {
+            "disease": (7, "Tomato Early Blight", "Tomato", "Should be hidden", "https://ag.example.edu", True),
+            "symptoms": [(1, "Spots", "Spot details", "https://ag.example.edu", True)],
+            "causes": [(2, "Fungus", "Cause details", "https://ag.example.edu", True)],
+            "prevention": [(3, "Rotate", "Prevention details", "https://ag.example.edu", True)],
+            "treatments": [(4, "Treatment", "Fungicide", "Treatment details", "Apply", None,
+                            None, None, None, None, None, None, "https://ag.example.edu", True)],
+        }
+        with (
+            patch("routes.plant.predict_disease", return_value=fake_result),
+            patch("routes.plant.get_disease_details_by_prediction", return_value=disease_data),
+            patch("routes.plant.save_prediction", return_value=None),
+            patch.object(Path, "write_bytes", autospec=True),
+        ):
+            response = self.client.post("/api/upload", files={"file": ("leaf.jpg", self.image_bytes, "image/jpeg")})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["prediction"], "Tomato___Early_blight")
+        self.assertEqual(body["class_id"], "class_29")
+        self.assertEqual(body["canonical_key"], "tomato_early_blight")
+        self.assertEqual(body["confidence_analysis"]["confidence_tier"], "MODERATE_AMBIGUOUS")
+        self.assertEqual(body["diagnosis_action"], "RETURN_TOP_K_RECAPTURE_PROMPT")
+        self.assertFalse(body["diagnosis_accepted"])
+        self.assertIsNone(body["disease"]["description"])
+        self.assertEqual(body["symptoms"], [])
+        self.assertEqual(body["causes"], [])
+        self.assertEqual(body["treatments"], [])
+        self.assertEqual(body["prevention"], [])
+        self.assertEqual(body["top_k_candidates"][0]["canonical_key"], "tomato_early_blight")
 
     def test_real_upload_api_returns_uncalibrated_top_three(self):
         with (

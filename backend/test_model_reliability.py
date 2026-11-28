@@ -101,20 +101,22 @@ class ModelReliabilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             image_path = Path(directory) / "leaf.png"
             Image.new("RGB", (64, 64), (20, 180, 40)).save(image_path)
-            for index, expected_label, expected_health, expected_uncertain in (
-                (37, "Tomato___healthy", True, False),
-                (29, "Tomato___Early_blight", False, False),
-                (4, "Blueberry___healthy", True, True),
-                (15, "Orange___Haunglongbing_(Citrus_greening)", False, True),
+            for index, expected_label, expected_health, expected_tier, expected_single in (
+                (37, "Tomato___healthy", True, "HIGH_CONFIDENCE", False),
+                (29, "Tomato___Early_blight", False, "HIGH_CONFIDENCE", False),
+                (4, "Blueberry___healthy", True, "HIGH_CONFIDENCE", True),
+                (15, "Orange___Haunglongbing_(Citrus_greening)", False, "HIGH_CONFIDENCE", True),
             ):
                 with patch.object(prediction, "get_inference_session", return_value=FakeSession(index)):
                     result = prediction.predict_disease(image_path)
                 self.assertEqual(model_classes[index], expected_label)
                 self.assertEqual(result["disease"], expected_label)
                 self.assertEqual(result["is_healthy"], expected_health)
-                self.assertEqual(result["is_uncertain"], expected_uncertain)
-                if expected_uncertain:
-                    self.assertTrue(result["status"].startswith("Uncertain:"))
+                self.assertEqual(result["confidence_tier"], expected_tier)
+                self.assertFalse(result["is_uncertain"])
+                self.assertEqual(result["is_single_class_crop"], expected_single)
+                if expected_single:
+                    self.assertIn("cannot rule out other diseases", result["single_class_disclaimer"])
 
     def test_identical_image_inference_is_repeatable(self):
         image_path = BACKEND_DIR.parent / "test_images" / "sample_leaf.jpg"
@@ -182,7 +184,8 @@ class ModelReliabilityTests(unittest.TestCase):
     def test_any_image_result_warns_that_unsupported_inputs_can_get_a_class(self):
         result = prediction.predict_disease(BACKEND_DIR.parent / "test_images" / "sample_leaf.jpg")
         self.assertIn("unsupported images may still receive a class prediction", result["uncertainty_warning"])
-        self.assertEqual(result["status"], "Uncalibrated model score")
+        self.assertIn(result["confidence_tier"], {"HIGH_CONFIDENCE", "MODERATE_AMBIGUOUS", "LOW_CONFIDENCE_OOD"})
+        self.assertIn("not a calibrated probability", result["uncertainty_warning"])
 
     def test_distinct_real_images_produce_distinct_preprocessed_tensors_and_logits(self):
         project_root = BACKEND_DIR.parent

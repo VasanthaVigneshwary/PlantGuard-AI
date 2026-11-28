@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
 import {
   calculateTreatmentQuantity,
   formatCalculatedQuantity,
@@ -13,7 +14,8 @@ import {
   getDisplayableDiseaseGuidance,
   getGuidanceUnavailableMessage,
 } from "../lib/disease-guidance.mjs";
-import { Badge, Button, Card, Navbar } from "../components/ui";
+import { Badge, Button, Card, ConfirmationDialog, Modal, Navbar } from "../components/ui";
+import { getAnonymousUserId } from "../lib/anonymous-session.mjs";
 import {
   Activity,
   Bell,
@@ -27,19 +29,57 @@ import {
   Dna,
   ImagePlus,
   Info,
+  Eye,
   Leaf,
   LoaderCircle,
   MessageCircle,
+  Mic,
+  MicOff,
+  Moon,
+  Pause,
+  Play,
   RotateCcw,
   Search,
   Send,
   ShieldCheck,
   Stethoscope,
+  Sun,
+  Square,
   Upload,
+  Volume2,
+  VolumeX,
+  Trash2,
   X,
 } from "lucide-react";
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
+const currentTimestamp = () => Date.now();
+const THEME_EVENT = "plant-guard-theme-change";
+
+function subscribeToTheme(onChange: () => void) {
+  window.addEventListener(THEME_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(THEME_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function getSavedTheme(): "light" | "dark" {
+  try {
+    return localStorage.getItem("plant-guard-theme") === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+function getServerTheme(): "light" | "dark" { return "light"; }
+
+function saveTheme(theme: "light" | "dark") {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem("plant-guard-theme", theme); } catch { /* session-only fallback */ }
+  window.dispatchEvent(new Event(THEME_EVENT));
+}
 
 interface PredictionResult {
   message?: string;
@@ -47,6 +87,8 @@ interface PredictionResult {
   prediction: string;
   confidence: number;
   top_predictions?: {
+    class_id?: string;
+    canonical_key?: string;
     class: string;
     crop?: string;
     condition?: string;
@@ -57,6 +99,14 @@ interface PredictionResult {
   status?: string;
   uncertainty_warning?: string | null;
   is_healthy?: boolean;
+  is_single_class_crop?: boolean;
+  single_class_disclaimer?: string | null;
+  confidence_tier?: "HIGH_CONFIDENCE" | "MODERATE_AMBIGUOUS" | "LOW_CONFIDENCE_OOD";
+  confidence_margin?: number;
+  diagnosis_accepted?: boolean;
+  diagnosis_suppressed?: boolean;
+  ood_flag?: boolean;
+  diagnosis_action?: string;
   is_uncertain?: boolean;
   uncertain?: boolean;
   history_saved?: boolean;
@@ -131,6 +181,31 @@ interface HistoryItem {
   disease_id: number | null;
   model_version: string | null;
   image_url?: string | null;
+  confidence_tier?: "HIGH_CONFIDENCE" | "MODERATE_AMBIGUOUS" | "LOW_CONFIDENCE_OOD" | null;
+  diagnosis_accepted?: boolean | null;
+}
+
+interface VoiceRecognitionEvent {
+  results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
+  resultIndex: number;
+}
+
+interface VoiceRecognitionErrorEvent { error: string }
+
+interface VoiceRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: VoiceRecognitionEvent) => void) | null;
+  onerror: ((event: VoiceRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+}
+
+interface VoiceWindow extends Window {
+  SpeechRecognition?: new () => VoiceRecognitionLike;
+  webkitSpeechRecognition?: new () => VoiceRecognitionLike;
 }
 
 interface DatabaseDiseaseInfo {
@@ -144,6 +219,7 @@ interface DatabaseDiseaseInfo {
 interface CropOption {
   id: number;
   name: string;
+  scientific_name?: string | null;
 }
 
 interface DiseaseOption {
@@ -152,13 +228,23 @@ interface DiseaseOption {
   crop_name: string;
 }
 
+interface DirectoryDiseaseDetails extends DiseaseOption {
+  description: string | null;
+  source_url: string | null;
+  verified: boolean;
+  disease_id: number;
+  symptoms: PredictionResult["symptoms"];
+  causes: PredictionResult["causes"];
+  treatments: PredictionResult["treatments"];
+  prevention: PredictionResult["prevention"];
+}
+
 interface CalculatorDiseaseDetails extends DiseaseOption {
   treatments: PredictionResult["treatments"];
 }
 
 interface NotificationItem {
   id: number;
-  user_id: number | null;
   prediction_id: number | null;
   title: string;
   message: string;
@@ -175,6 +261,7 @@ const translations: Record<Language, Record<string, string>> = {
     navHome: "Home",
     navDetect: "Detect",
     navHow: "How It Works",
+    navLibrary: "Crops & Diseases",
     navAbout: "About",
     navHistory: "History",
     historyTitle: "Prediction History",
@@ -188,26 +275,75 @@ const translations: Record<Language, Record<string, string>> = {
     historyNewest: "Newest first",
     historyOldest: "Oldest first",
     historyNoMatches: "No predictions match these filters.",
+    historyView: "View record",
+    historyDelete: "Delete record",
+    historyDeleteTitle: "Delete this prediction?",
+    historyDeleteConfirm: "Delete",
+    historyDeleteCancel: "Keep record",
+    historyDeleteDescription: "This removes the selected prediction and its saved image from your anonymous history.",
+    historyDeleteError: "Could not delete this prediction. Please retry.",
+    historyRecordDetails: "Prediction record",
+    anonymousHistoryNote: "Your records are linked to this browser's anonymous ID. Clearing browser storage or using another device may make them inaccessible.",
     historyLoading: "Loading prediction history...",
     historyEmpty: "No saved predictions yet.",
     historyError: "Unable to load prediction history.",
+    sessionUnavailable: "Anonymous session storage is unavailable. Detection still works, but personal history cannot be saved.",
     retry: "Retry",
     notifications: "Notifications",
+    themeLight: "Switch to light theme",
+    themeDark: "Switch to dark theme",
     notificationsSubtitle: "Plant health updates",
     notificationsLoading: "Loading notifications...",
     notificationsClose: "Close",
-    notificationsEmpty: "No notifications right now. Check back later for plant-care reminders.",
+    notificationsMarkRead: "Mark read",
+    notificationsMarkAllRead: "Mark all read",
+    notificationsClearAll: "Clear all",
+    notificationsClearConfirm: "Clear all notifications for this browser session?",
+    notificationsActionError: "Could not update notifications. Please retry.",
+    notificationsEmpty: "No completed prediction notifications yet.",
     noNotifications: "No notifications right now.",
+    directoryTitle: "Crop and disease directory",
+    directorySubtitle: "Browse crop and disease labels returned by the Plant Guard database. These labels do not imply reliable diagnosis or verified treatment guidance.",
+    directorySearch: "Search crops or disease labels",
+    directoryAllCrops: "All crops",
+    directoryLoading: "Loading crop and disease entries…",
+    directoryUnavailable: "Crop and disease entries are unavailable right now.",
+    directoryEmpty: "No entries match this search.",
+    directoryVerifiedNote: "Disease guidance appears only when a record has a reviewed source. Missing details are marked clearly; pesticide quantities are never guessed.",
+    directoryViewDetails: "View disease details",
+    directoryDetailsLoading: "Loading source-checked details…",
+    directoryDetailsUnavailable: "Source-checked details are not available for this entry yet.",
     assistantOnline: "Assistant online",
     analyzeAnotherPlant: "Analyze Another Plant",
     welcomeBot: "Hello. Ask me about plant diseases, symptoms, prevention, or how to use the disease detector.",
     heroBadge: "AI-powered plant health detection",
     heroCTA: "Scan a Leaf",
     heroSecondary: "How It Works →",
-    heroMain: "Protect your plants with intelligent AI.",
-    heroSubtitle: "Upload a clear leaf photo to review the model’s candidate classes. Verified agricultural information appears only when a trusted source is available.",
+    heroMain: "Spot plant stress early. Protect what you grow.",
+    heroSubtitle: "Screen a leaf photo with AI, then review source-checked crop guidance when it is available.",
+    faqTitle: "Frequently asked questions",
+    faqHistoryQuestion: "Will I need to create an account?",
+    faqHistoryAnswer: "No. Plant Guard AI creates an anonymous browser ID for your history. Clearing browser storage or changing devices may make saved records inaccessible.",
+    faqScoreQuestion: "Is the model score a probability or a confirmed diagnosis?",
+    faqScoreAnswer: "No. It is an uncalibrated model score. Predictions are candidates and can be wrong, especially on field photos.",
+    faqGuidanceQuestion: "Why might treatment information be unavailable?",
+    faqGuidanceAnswer: "Treatment and prevention guidance is shown only when the knowledge base has a verified source. Do not use an unverified entry as a treatment instruction.",
+    faqPhotoQuestion: "What kind of image should I use?",
+    faqPhotoAnswer: "Use a clear, well-lit photo with a single leaf in focus. The supported model classes do not cover every plant or disease.",
     uploadLabel: "Upload leaf image",
     chooseImage: "Choose Image",
+    takePhoto: "Use camera",
+    cameraTitle: "Take a leaf photo",
+    cameraLoading: "Opening camera…",
+    cameraCapture: "Capture photo",
+    cameraRetake: "Retake",
+    cameraConfirm: "Use this photo",
+    cameraClose: "Close camera",
+    cameraUnsupported: "Camera access is not available in this browser. Choose an image from your gallery instead.",
+    cameraPermission: "Camera permission was denied. Allow camera access in your browser settings, or choose an image from your gallery.",
+    cameraFailed: "The camera could not start. Check that it is not being used by another app, or choose an image from your gallery.",
+    voiceLanguageUnavailable: "A compatible voice for this language is not available on this device. The written reply is still available.",
+    footerProduct: "Plant care",
     analyzePlant: "Analyze Plant",
     chooseAnother: "Choose Another",
     readyToAnalyze: "Ready to analyze",
@@ -291,6 +427,26 @@ const translations: Record<Language, Record<string, string>> = {
     importantDisclaimer: "Important Disclaimer",
     chatPlaceholder: "Ask about plant health...",
     chatThinking: "Thinking...",
+    chatClear: "Clear conversation",
+    chatClearConfirm: "Clear this conversation from this browser?",
+    voiceListen: "Ask by voice",
+    voiceStop: "Stop voice input/output",
+    voiceMute: "Mute spoken replies",
+    voiceUnmute: "Enable spoken replies",
+    voiceUnsupported: "Voice input is not supported in this browser. You can still type your question.",
+    voicePermissionError: "Microphone access was denied. You can still type your question.",
+    voiceError: "Voice input is unavailable right now. You can still type your question.",
+    chatSuggestionSymptoms: "What symptoms should I look for?",
+    chatSuggestionPrevention: "How can I prevent disease spread?",
+    chatSuggestionUse: "How do I use the leaf detector?",
+    chatFailed: "I could not reach the Plant Guard AI assistant. Please try again.",
+    chatRetry: "Retry last question",
+    voicePrivacyDisclosure: "Voice input uses your browser's speech-recognition service. Depending on browser settings, audio may be processed by that provider; Plant Guard AI does not receive raw microphone audio.",
+    chatLanguage: "Voice language",
+    voiceListening: "Listening… speak your question",
+    voiceSpeaking: "Speaking response",
+    voiceNoSpeech: "Voice replies are unavailable in this browser; your answer is shown as text.",
+    voiceSpeechError: "The browser could not speak this reply. The answer remains available as text.",
     chatbotTitle: "Plant Guard AI",
     plantHealthAssistant: "AI Plant Health Assistant",
     chatInline: "Assistant online",
@@ -371,6 +527,7 @@ const translations: Record<Language, Record<string, string>> = {
     navHome: "முகப்பு",
     navDetect: "கண்டறிதல்",
     navHow: "இது எப்படி வேலை செய்கிறது",
+    navLibrary: "பயிர்கள் மற்றும் நோய்கள்",
     navAbout: "பற்றி",
     navHistory: "வரலாறு",
     historyTitle: "கணிப்பு வரலாறு",
@@ -384,26 +541,75 @@ const translations: Record<Language, Record<string, string>> = {
     historyNewest: "புதியவை முதலில்",
     historyOldest: "பழையவை முதலில்",
     historyNoMatches: "இந்த வடிகட்டிகளுக்கு பொருந்தும் கணிப்புகள் இல்லை.",
+    historyView: "பதிவைப் பார்க்க",
+    historyDelete: "பதிவை நீக்கு",
+    historyDeleteTitle: "இந்தக் கணிப்பை நீக்கவா?",
+    historyDeleteConfirm: "நீக்கு",
+    historyDeleteCancel: "வைத்திருக்கவும்",
+    historyDeleteDescription: "இந்தக் கணிப்பும் சேமிக்கப்பட்ட படமும் உங்கள் அநாமதேய வரலாற்றிலிருந்து நீக்கப்படும்.",
+    historyDeleteError: "இந்தக் கணிப்பை நீக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    historyRecordDetails: "கணிப்பு பதிவு",
+    anonymousHistoryNote: "உங்கள் பதிவுகள் இந்த உலாவியின் அநாமதேய அடையாளத்துடன் இணைக்கப்பட்டுள்ளன. உலாவிச் சேமிப்பை அழித்தால் அல்லது வேறு சாதனத்தைப் பயன்படுத்தினால் அவற்றை அணுக முடியாமல் போகலாம்.",
     historyLoading: "கணிப்பு வரலாறு ஏற்றப்படுகிறது...",
     historyEmpty: "சேமிக்கப்பட்ட கணிப்புகள் எதுவும் இல்லை.",
     historyError: "கணிப்பு வரலாற்றை ஏற்ற முடியவில்லை.",
+    sessionUnavailable: "அநாமதேய அமர்வு சேமிப்பு கிடைக்கவில்லை. கண்டறிதல் இயங்கும்; தனிப்பட்ட வரலாறு சேமிக்கப்படாது.",
     retry: "மீண்டும் முயற்சி",
     notifications: "அறிவிப்புகள்",
+    themeLight: "ஒளி தோற்றத்திற்கு மாறு",
+    themeDark: "இருள் தோற்றத்திற்கு மாறு",
     notificationsSubtitle: "தாவர ஆரோக்கிய புதுப்பிப்புகள்",
     notificationsLoading: "அறிவிப்புகள் ஏற்றப்படுகின்றன...",
     notificationsClose: "மூடு",
-    notificationsEmpty: "தற்சமயம் அறிவிப்புகள் இல்லை. சிறிது நேரம் கழித்து மீண்டும் பார்க்கவும்.",
+    notificationsMarkRead: "படித்ததாகக் குறி",
+    notificationsMarkAllRead: "அனைத்தையும் படித்ததாகக் குறி",
+    notificationsClearAll: "அனைத்தையும் நீக்கு",
+    notificationsClearConfirm: "இந்த உலாவி அமர்வுக்கான அனைத்து அறிவிப்புகளையும் நீக்கவா?",
+    notificationsActionError: "அறிவிப்புகளை மாற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    notificationsEmpty: "முடிந்த கணிப்புகளுக்கான அறிவிப்புகள் இன்னும் இல்லை.",
     noNotifications: "தற்சமயம் அறிவிப்புகள் இல்லை.",
+    directoryTitle: "பயிர் மற்றும் நோய் பட்டியல்",
+    directorySubtitle: "Plant Guard தரவுத்தளத்தில் உள்ள பயிர் மற்றும் நோய் வகைகளைப் பாருங்கள். இந்தப் பட்டியல் துல்லியமான நோய் கண்டறிதலையோ சரிபார்க்கப்பட்ட சிகிச்சையையோ உறுதி செய்யாது.",
+    directorySearch: "பயிர் அல்லது நோய் வகையைத் தேடுங்கள்",
+    directoryAllCrops: "அனைத்து பயிர்களும்",
+    directoryLoading: "பயிர் மற்றும் நோய் தகவல்கள் ஏற்றப்படுகின்றன...",
+    directoryUnavailable: "பயிர் மற்றும் நோய் தகவல்கள் இப்போது கிடைக்கவில்லை.",
+    directoryEmpty: "இந்தத் தேடலுக்கு பொருத்தமான தகவல் இல்லை.",
+    directoryVerifiedNote: "ஆதாரம் சரிபார்க்கப்பட்ட நோய் வழிகாட்டல் மட்டுமே காட்டப்படும். இல்லாத விவரங்கள் தெளிவாகக் குறிக்கப்படும்; மருந்தளவு யூகிக்கப்படாது.",
+    directoryViewDetails: "நோய் விவரங்களைப் பார்க்கவும்",
+    directoryDetailsLoading: "ஆதாரச் சரிபார்க்கப்பட்ட விவரங்கள் ஏற்றப்படுகின்றன…",
+    directoryDetailsUnavailable: "இந்தப் பதிவுக்கு ஆதாரச் சரிபார்க்கப்பட்ட விவரங்கள் இன்னும் கிடைக்கவில்லை.",
     assistantOnline: "செயல்பாட்டில் உள்ளது",
     analyzeAnotherPlant: "மற்றொரு தாவரத்தை பகுப்பாய்வு செய்யுங்கள்",
     welcomeBot: "வணக்கம். தாவர நோய்கள், அறிகுறிகள், தடுப்பு அல்லது நோய் கண்டறிதல் பற்றி கேளுங்கள்.",
     heroBadge: "AI-ஆல் இயக்கப்படும் தாவர ஆரோக்கிய கண்டறிதல்",
     heroCTA: "இலையைப் படமெடு",
     heroSecondary: "இது எப்படி வேலை செய்கிறது →",
-    heroMain: "நுண்ணறிவுள்ள AI-வுடன் உங்கள் தாவரங்களை பாதுகாக்கவும்.",
-    heroSubtitle: "தெளிவான இலைப் புகைப்படத்தைப் பதிவேற்றி, மாதிரி கணித்த சாத்தியமான வகைகளைப் பாருங்கள். நம்பகமான ஆதாரம் உள்ளபோது மட்டுமே சரிபார்க்கப்பட்ட வேளாண் தகவல்கள் காட்டப்படும்.",
+    heroMain: "அறிகுறிகளை முன்கூட்டியே அறிந்து, பயிரைக் காப்போம்.",
+    heroSubtitle: "இலைப் புகைப்படத்தை AI மூலம் பரிசோதித்து, சரிபார்க்கப்பட்ட பயிர் வழிகாட்டல் கிடைத்தால் பாருங்கள்.",
+    faqTitle: "அடிக்கடி கேட்கப்படும் கேள்விகள்",
+    faqHistoryQuestion: "கணக்கு உருவாக்க வேண்டுமா?",
+    faqHistoryAnswer: "வேண்டாம். வரலாற்றிற்காக Plant Guard AI உலாவியில் அநாமதேய அடையாளத்தை உருவாக்குகிறது. உலாவித் தரவை அழித்தால் அல்லது சாதனத்தை மாற்றினால் சேமித்த பதிவுகளை அணுக முடியாமல் போகலாம்.",
+    faqScoreQuestion: "மாதிரி மதிப்பெண் உறுதியான நோயறிதலா?",
+    faqScoreAnswer: "இல்லை. இது அளவுத்திருத்தம் செய்யப்படாத மாதிரி மதிப்பெண். குறிப்பாக வயல் புகைப்படங்களில் கணிப்பு தவறாக இருக்கலாம்.",
+    faqGuidanceQuestion: "சிகிச்சைத் தகவல் ஏன் கிடைக்காமல் இருக்கலாம்?",
+    faqGuidanceAnswer: "சரிபார்க்கப்பட்ட ஆதாரம் உள்ளபோது மட்டுமே சிகிச்சை மற்றும் தடுப்பு வழிகாட்டுதல் காட்டப்படும். சரிபார்க்கப்படாத பதிவை சிகிச்சை வழிமுறையாகப் பயன்படுத்த வேண்டாம்.",
+    faqPhotoQuestion: "எந்த வகையான படத்தைப் பயன்படுத்த வேண்டும்?",
+    faqPhotoAnswer: "ஒரு இலை தெளிவாகத் தெரியும், நல்ல வெளிச்சமுள்ள படத்தைப் பயன்படுத்தவும். ஆதரிக்கப்படும் மாதிரி வகைகள் எல்லா தாவரங்களையும் நோய்களையும் உள்ளடக்காது.",
     uploadLabel: "இலைப் படத்தை பதிவேற்றுக",
     chooseImage: "படத்தை தேர்ந்தெடு",
+    takePhoto: "கேமராவைப் பயன்படுத்து",
+    cameraTitle: "இலைப் புகைப்படம் எடுக்கவும்",
+    cameraLoading: "கேமரா திறக்கப்படுகிறது…",
+    cameraCapture: "புகைப்படம் எடு",
+    cameraRetake: "மீண்டும் எடு",
+    cameraConfirm: "இந்தப் படத்தைப் பயன்படுத்து",
+    cameraClose: "கேமராவை மூடு",
+    cameraUnsupported: "இந்த உலாவியில் கேமரா கிடைக்கவில்லை. கேலரியிலிருந்து படத்தைத் தேர்ந்தெடுக்கவும்.",
+    cameraPermission: "கேமரா அனுமதி மறுக்கப்பட்டது. உலாவி அமைப்பில் கேமரா அனுமதியை வழங்கவும் அல்லது கேலரியிலிருந்து படத்தைத் தேர்ந்தெடுக்கவும்.",
+    cameraFailed: "கேமராவைத் தொடங்க முடியவில்லை. வேறு செயலி கேமராவைப் பயன்படுத்துகிறதா எனச் சரிபார்க்கவும் அல்லது கேலரியிலிருந்து படத்தைத் தேர்ந்தெடுக்கவும்.",
+    voiceLanguageUnavailable: "இந்தச் சாதனத்தில் இந்த மொழிக்கான இணக்கமான குரல் கிடைக்கவில்லை. எழுத்துப் பதிலைப் பார்க்கலாம்.",
+    footerProduct: "தாவரப் பராமரிப்பு",
     analyzePlant: "தாவரத்தை பகுப்பாய்வு செய்",
     chooseAnother: "மற்றொரு படத்தை தேர்ந்தெடு",
     readyToAnalyze: "பகுப்பாய்வு தயாராக உள்ளது",
@@ -487,6 +693,26 @@ const translations: Record<Language, Record<string, string>> = {
     importantDisclaimer: "முக்கிய அறிவிப்பு",
     chatPlaceholder: "தாவர ஆரோக்கியம் பற்றி கேளுங்கள்...",
     chatThinking: "சிந்திக்கிறது...",
+    chatClear: "உரையாடலை அழி",
+    chatClearConfirm: "இந்த உலாவியில் உள்ள உரையாடலை அழிக்கவா?",
+    voiceListen: "குரலில் கேளுங்கள்",
+    voiceStop: "குரல் உள்ளீடு அல்லது வெளியீட்டை நிறுத்து",
+    voiceMute: "குரல் பதில்களை அமைதியாக்கு",
+    voiceUnmute: "குரல் பதில்களை இயக்கு",
+    voiceUnsupported: "இந்த உலாவியில் குரல் உள்ளீடு ஆதரிக்கப்படவில்லை. தட்டச்சு செய்து தொடரலாம்.",
+    voicePermissionError: "மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டது. தட்டச்சு செய்து தொடரலாம்.",
+    voiceError: "குரல் உள்ளீடு இப்போது கிடைக்கவில்லை. தட்டச்சு செய்து தொடரலாம்.",
+    chatSuggestionSymptoms: "என்ன அறிகுறிகளைப் பார்க்க வேண்டும்?",
+    chatSuggestionPrevention: "நோய் பரவுவதை எப்படித் தடுக்கலாம்?",
+    chatSuggestionUse: "இலை கண்டறிதலை எப்படிப் பயன்படுத்துவது?",
+    chatFailed: "Plant Guard AI உதவியாளரை அணுக முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
+    chatRetry: "கடைசி கேள்வியை மீண்டும் முயற்சி",
+    voicePrivacyDisclosure: "குரல் உள்ளீடு உங்கள் உலாவியின் பேச்சு அறிதல் சேவையைப் பயன்படுத்துகிறது. உலாவி அமைப்பைப் பொறுத்து ஒலி அந்த சேவையால் செயலாக்கப்படலாம்; Plant Guard AI மூல மைக்ரோஃபோன் ஒலியைப் பெறாது.",
+    chatLanguage: "குரல் மொழி",
+    voiceListening: "கேட்கிறது… உங்கள் கேள்வியைச் சொல்லுங்கள்",
+    voiceSpeaking: "பதிலைப் பேசுகிறது",
+    voiceNoSpeech: "இந்த உலாவியில் குரல் பதில் இல்லை; பதில் உரையாகக் காட்டப்படும்.",
+    voiceSpeechError: "உலாவியால் இந்தப் பதிலைப் பேச முடியவில்லை. பதில் உரையாக உள்ளது.",
     chatbotTitle: "Plant Guard AI",
     plantHealthAssistant: "AI தாவர ஆரோக்கிய உதவியாளர்",
     chatInline: "உதவியாளர் ஆன்லைன்",
@@ -604,6 +830,9 @@ function getLocalizedDisplayName(value: string | undefined, language: Language) 
 }
 
 export default function Home() {
+  const theme = useSyncExternalStore(subscribeToTheme, getSavedTheme, getServerTheme);
+  const [anonymousUserId, setAnonymousUserId] = useState<string | null>(null);
+  const [anonymousSessionReady, setAnonymousSessionReady] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -617,6 +846,14 @@ export default function Home() {
   const [selectedRateId, setSelectedRateId] = useState<number | null>(null);
   const [calculatorCrops, setCalculatorCrops] = useState<CropOption[]>([]);
   const [calculatorDiseases, setCalculatorDiseases] = useState<DiseaseOption[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(false);
+  const [directorySearch, setDirectorySearch] = useState("");
+  const [directoryCrop, setDirectoryCrop] = useState("");
+  const [directoryDisease, setDirectoryDisease] = useState<DiseaseOption | null>(null);
+  const [directoryDetails, setDirectoryDetails] = useState<DirectoryDiseaseDetails | null>(null);
+  const [directoryDetailsLoading, setDirectoryDetailsLoading] = useState(false);
+  const [directoryDetailsError, setDirectoryDetailsError] = useState(false);
   const [calculatorCrop, setCalculatorCrop] = useState("");
   const [calculatorDiseaseId, setCalculatorDiseaseId] = useState<number | null>(null);
   const [calculatorDiseaseDetails, setCalculatorDiseaseDetails] = useState<CalculatorDiseaseDetails | null>(null);
@@ -626,6 +863,8 @@ export default function Home() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState("");
+  const [notificationsActionError, setNotificationsActionError] = useState("");
+  const [notificationActionBusy, setNotificationActionBusy] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyCropFilter, setHistoryCropFilter] = useState("");
@@ -634,19 +873,42 @@ export default function Home() {
   const [historySort, setHistorySort] = useState<"newest" | "oldest">("newest");
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState(false);
+  const [historyActionError, setHistoryActionError] = useState("");
+  const [historyDeleteCandidate, setHistoryDeleteCandidate] = useState<HistoryItem | null>(null);
+  const [historyDeleteBusy, setHistoryDeleteBusy] = useState(false);
+  const [viewedHistory, setViewedHistory] = useState<HistoryItem | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatRetryMessage, setChatRetryMessage] = useState("");
+  const [chatStorageReady, setChatStorageReady] = useState(false);
+  const [voiceSupported] = useState(() => typeof window !== "undefined" && Boolean((window as VoiceWindow).SpeechRecognition || (window as VoiceWindow).webkitSpeechRecognition));
+  const [speechSynthesisSupported] = useState(() => typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window);
+  const [speechVoices, setSpeechVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voicePaused, setVoicePaused] = useState(false);
+  const [voiceState, setVoiceState] = useState<"idle" | "listening" | "speaking">("idle");
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const [lastSpokenText, setLastSpokenText] = useState("");
+  const [lastSpokenLanguage, setLastSpokenLanguage] = useState<Language>("en");
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraLoading, setCameraLoading] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [cameraCapturedImage, setCameraCapturedImage] = useState<string | null>(null);
   const [language, setLanguage] = useState<Language>(() => {
     if (typeof window === "undefined") {
       return "en";
     }
 
-    const savedLanguage = sessionStorage.getItem("plant-guard-language");
-    return savedLanguage === "ta" ? "ta" : "en";
+    try {
+      const savedLanguage = localStorage.getItem("plant-guard-language") ?? sessionStorage.getItem("plant-guard-language");
+      return savedLanguage === "ta" ? "ta" : "en";
+    } catch {
+      return "en";
+    }
   });
   const [messages, setMessages] = useState<
-    { sender: "bot" | "user"; text: string }[]
+    { sender: "bot" | "user"; text: string; createdAt?: number }[]
   >([
     {
       sender: "bot",
@@ -663,8 +925,126 @@ export default function Home() {
     id: number;
   } | null>(null);
   const chatMessagesRef = useRef<HTMLDivElement | null>(null);
+  const voiceRecognitionRef = useRef<VoiceRecognitionLike | null>(null);
+  const voiceUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speechGenerationRef = useRef(0);
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
 
   const t = translations[language];
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        setAnonymousUserId(getAnonymousUserId());
+        setAnonymousSessionReady(true);
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!directoryDisease) {
+      return;
+    }
+    let active = true;
+    fetch(`${API_BASE_URL}/api/diseases/${directoryDisease.id}`)
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || data.error || data.id !== directoryDisease.id) throw new Error("Disease details unavailable");
+        return data as DirectoryDiseaseDetails;
+      })
+      .then((data) => { if (active) setDirectoryDetails(data); })
+      .catch(() => { if (active) setDirectoryDetailsError(true); })
+      .finally(() => { if (active) setDirectoryDetailsLoading(false); });
+    return () => { active = false; };
+  }, [directoryDisease]);
+
+  useEffect(() => {
+    if (!anonymousSessionReady) {
+      return;
+    }
+    if (!anonymousUserId) {
+      Promise.resolve().then(() => setChatStorageReady(true));
+      return;
+    }
+    let restoredMessages: { sender: "bot" | "user"; text: string; createdAt?: number }[] = [];
+    try {
+      const stored = localStorage.getItem(`plant-guard-chat-v1:${anonymousUserId}`);
+      const parsed: unknown = stored ? JSON.parse(stored) : null;
+      if (Array.isArray(parsed)) {
+        restoredMessages = parsed.filter((item): item is { sender: "bot" | "user"; text: string; createdAt?: number } => (
+          item && (item.sender === "bot" || item.sender === "user") && typeof item.text === "string"
+        )).slice(-100);
+      }
+    } catch {
+      // Local chat history is optional and may be unavailable or malformed.
+    }
+    Promise.resolve().then(() => {
+      if (restoredMessages.length > 0) setMessages(restoredMessages);
+      setChatStorageReady(true);
+    });
+  }, [anonymousSessionReady, anonymousUserId]);
+
+  useEffect(() => {
+    if (!chatStorageReady || !anonymousUserId) return;
+    try {
+      localStorage.setItem(`plant-guard-chat-v1:${anonymousUserId}`, JSON.stringify(messages.slice(-100)));
+    } catch {
+      // Typing remains available when the browser cannot persist local chat history.
+    }
+  }, [anonymousUserId, chatStorageReady, messages]);
+
+  useEffect(() => () => {
+    voiceRecognitionRef.current?.stop();
+    speechGenerationRef.current += 1;
+    window.speechSynthesis?.cancel();
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  useEffect(() => {
+    if (!speechSynthesisSupported) return;
+    const synth = window.speechSynthesis;
+    const refreshVoices = () => setSpeechVoices(synth.getVoices());
+    refreshVoices();
+    synth.addEventListener("voiceschanged", refreshVoices);
+    return () => synth.removeEventListener("voiceschanged", refreshVoices);
+  }, [speechSynthesisSupported]);
+
+  useEffect(() => {
+    if (!cameraOpen || !navigator.mediaDevices?.getUserMedia) return;
+    let active = true;
+    navigator.mediaDevices?.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+    }).then(async (stream) => {
+      if (!active) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      cameraStreamRef.current = stream;
+      if (cameraVideoRef.current) {
+        cameraVideoRef.current.srcObject = stream;
+        await cameraVideoRef.current.play().catch(() => undefined);
+      }
+    }).catch((error: unknown) => {
+      if (!active) return;
+      const name = error instanceof DOMException ? error.name : "";
+      setCameraError(name === "NotAllowedError" || name === "SecurityError" ? t.cameraPermission : t.cameraFailed);
+    }).finally(() => {
+      if (active) setCameraLoading(false);
+    });
+    return () => {
+      active = false;
+      cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = null;
+    };
+  }, [cameraOpen, t.cameraFailed, t.cameraPermission, t.cameraUnsupported]);
 
   const scrollIntoView = useCallback((element: HTMLElement | null) => {
     if (!element) {
@@ -692,8 +1072,16 @@ export default function Home() {
   }, [preview]);
 
   const refreshHistory = useCallback(async () => {
+    if (!anonymousUserId) {
+      setHistory([]);
+      setHistoryError(true);
+      setHistoryLoading(false);
+      return;
+    }
     try {
-      const response = await fetch(`${API_BASE_URL}/api/history`);
+      const response = await fetch(`${API_BASE_URL}/api/history?limit=100`, {
+        headers: { "X-Anonymous-User-ID": anonymousUserId },
+      });
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.detail || "History request failed");
@@ -706,11 +1094,21 @@ export default function Home() {
     } finally {
       setHistoryLoading(false);
     }
-  }, []);
+  }, [anonymousUserId]);
 
   useEffect(() => {
+    if (!anonymousSessionReady) return;
+    if (!anonymousUserId) {
+      Promise.resolve().then(() => {
+        setHistoryError(true);
+        setHistoryLoading(false);
+      });
+      return;
+    }
     let active = true;
-    fetch(`${API_BASE_URL}/api/history`)
+    fetch(`${API_BASE_URL}/api/history?limit=100`, {
+      headers: { "X-Anonymous-User-ID": anonymousUserId },
+    })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) {
@@ -738,19 +1136,22 @@ export default function Home() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [anonymousSessionReady, anonymousUserId]);
 
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch(`${API_BASE_URL}/api/crops`).then((response) => response.json()),
-      fetch(`${API_BASE_URL}/api/diseases`).then((response) => response.json()),
+      fetch(`${API_BASE_URL}/api/crops`).then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error("Crop request failed"); return data; }),
+      fetch(`${API_BASE_URL}/api/diseases`).then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error("Disease request failed"); return data; }),
     ]).then(([cropData, diseaseData]) => {
       if (!active) return;
       setCalculatorCrops(Array.isArray(cropData.crops) ? cropData.crops : []);
       setCalculatorDiseases(Array.isArray(diseaseData.diseases) ? diseaseData.diseases : []);
+      setCatalogError(false);
     }).catch(() => {
-      // The prediction context remains available if database lists cannot load.
+      if (active) setCatalogError(true);
+    }).finally(() => {
+      if (active) setCatalogLoading(false);
     });
 
     return () => {
@@ -759,15 +1160,18 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!result || calculatorDiseaseId === null || calculatorDiseaseId === result.disease.id) {
+    if (calculatorDiseaseId === null || (result && calculatorDiseaseId === result.disease.id)) {
       return;
     }
 
     let active = true;
+    const expectedCrop = result?.disease.id === calculatorDiseaseId
+      ? result.disease.crop_name
+      : calculatorCrop;
     fetch(`${API_BASE_URL}/api/diseases/${calculatorDiseaseId}`)
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok || !Array.isArray(data.treatments) || data.crop_name !== calculatorCrop) {
+        if (!response.ok || !Array.isArray(data.treatments) || data.crop_name !== expectedCrop) {
           throw new Error("Disease details unavailable");
         }
         return data as CalculatorDiseaseDetails;
@@ -791,9 +1195,33 @@ export default function Home() {
   }, [calculatorCrop, calculatorDiseaseId, result]);
 
   useEffect(() => {
-    sessionStorage.setItem("plant-guard-language", language);
+    try {
+      localStorage.setItem("plant-guard-language", language);
+      sessionStorage.setItem("plant-guard-language", language);
+    } catch {
+      // The language remains available for this visit if browser storage is blocked.
+    }
     document.documentElement.lang = language === "ta" ? "ta" : "en";
   }, [language]);
+
+  useEffect(() => {
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion || !("IntersectionObserver" in window)) return;
+    const targets = Array.from(document.querySelectorAll<HTMLElement>(".pg-reveal"));
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("pg-reveal--shown");
+        observer.unobserve(entry.target);
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    targets.forEach((target, index) => {
+      target.style.setProperty("--pg-reveal-delay", `${Math.min(index % 4, 3) * 70}ms`);
+      target.classList.add("pg-reveal--pending");
+      observer.observe(target);
+    });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!scrollRequest) {
@@ -836,7 +1264,7 @@ export default function Home() {
     });
   };
 
-  const notificationCount = notifications.length;
+  const notificationCount = notifications.filter((item) => !item.is_read).length;
   const visibleHistory = useMemo(() => {
     const query = historyQuery.trim().toLocaleLowerCase();
     const cutoff = historyDateFilter === "all" ? null : historyFilterTimestamp - Number(historyDateFilter) * 24 * 60 * 60 * 1000;
@@ -854,14 +1282,19 @@ export default function Home() {
   }, [history, historyCropFilter, historyDateFilter, historyFilterTimestamp, historyQuery, historySort]);
 
   const fetchNotifications = async () => {
+    if (!anonymousUserId) {
+      setNotificationsError(t.sessionUnavailable);
+      return;
+    }
     setNotificationsLoading(true);
     setNotificationsError("");
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/notifications`, {
+      const response = await fetch(`${API_BASE_URL}/api/notifications?language=${language}`, {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
+          "X-Anonymous-User-ID": anonymousUserId,
         },
       });
 
@@ -878,6 +1311,81 @@ export default function Home() {
       setNotificationsError("Unable to load notifications right now.");
     } finally {
       setNotificationsLoading(false);
+    }
+  };
+
+  const markNotificationRead = async (notificationId: number) => {
+    if (!anonymousUserId) return;
+    setNotificationActionBusy(true);
+    setNotificationsActionError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/notifications/${notificationId}/read`, {
+        method: "PATCH",
+        headers: { "X-Anonymous-User-ID": anonymousUserId },
+      });
+      if (!response.ok) throw new Error("Notification update failed");
+      setNotifications((current) => current.map((item) => item.id === notificationId ? { ...item, is_read: true } : item));
+    } catch {
+      setNotificationsActionError(t.notificationsActionError);
+    } finally {
+      setNotificationActionBusy(false);
+    }
+  };
+
+  const markAllNotificationsRead = async () => {
+    if (!anonymousUserId) return;
+    setNotificationActionBusy(true);
+    setNotificationsActionError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/notifications/read-all`, {
+        method: "POST",
+        headers: { "X-Anonymous-User-ID": anonymousUserId },
+      });
+      if (!response.ok) throw new Error("Notification update failed");
+      setNotifications((current) => current.map((item) => ({ ...item, is_read: true })));
+    } catch {
+      setNotificationsActionError(t.notificationsActionError);
+    } finally {
+      setNotificationActionBusy(false);
+    }
+  };
+
+  const clearAllNotifications = async () => {
+    if (!anonymousUserId || !window.confirm(t.notificationsClearConfirm)) return;
+    setNotificationActionBusy(true);
+    setNotificationsActionError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/notifications`, {
+        method: "DELETE",
+        headers: { "X-Anonymous-User-ID": anonymousUserId },
+      });
+      if (!response.ok) throw new Error("Notification delete failed");
+      setNotifications([]);
+    } catch {
+      setNotificationsActionError(t.notificationsActionError);
+    } finally {
+      setNotificationActionBusy(false);
+    }
+  };
+
+  const deleteHistoryRecord = async () => {
+    if (!anonymousUserId || !historyDeleteCandidate) return;
+    setHistoryDeleteBusy(true);
+    setHistoryActionError("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/history/${historyDeleteCandidate.id}`, {
+        method: "DELETE",
+        headers: { "X-Anonymous-User-ID": anonymousUserId },
+      });
+      if (!response.ok) throw new Error("Prediction delete failed");
+      const deletedId = historyDeleteCandidate.id;
+      setHistory((current) => current.filter((item) => item.id !== deletedId));
+      setViewedHistory((current) => current?.id === deletedId ? null : current);
+      setHistoryDeleteCandidate(null);
+    } catch {
+      setHistoryActionError(t.historyDeleteError);
+    } finally {
+      setHistoryDeleteBusy(false);
     }
   };
 
@@ -923,6 +1431,58 @@ export default function Home() {
     event.currentTarget.value = "";
   };
 
+  const closeCamera = () => {
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    setCameraOpen(false);
+    setCameraCapturedImage(null);
+  };
+
+  const openCamera = () => {
+    setCameraError("");
+    setCameraCapturedImage(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraLoading(false);
+      setCameraError(t.cameraUnsupported);
+      setCameraOpen(true);
+      return;
+    }
+    setCameraLoading(true);
+    setCameraOpen(true);
+  };
+
+  const captureCameraPhoto = () => {
+    const video = cameraVideoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      setCameraError(t.cameraFailed);
+      return;
+    }
+    const scale = Math.min(1, 2048 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setCameraError(t.cameraFailed);
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    setCameraError("");
+    setCameraCapturedImage(canvas.toDataURL("image/jpeg", 0.92));
+  };
+
+  const confirmCameraPhoto = async () => {
+    if (!cameraCapturedImage) return;
+    try {
+      const response = await fetch(cameraCapturedImage);
+      const blob = await response.blob();
+      handleSelectedFile(new File([blob], `plant-photo-${Date.now()}.jpg`, { type: "image/jpeg" }));
+      closeCamera();
+    } catch {
+      setCameraError(t.cameraFailed);
+    }
+  };
+
   const analyzePlant = async () => {
     if (!selectedFile) {
       return;
@@ -942,6 +1502,7 @@ export default function Home() {
         `${API_BASE_URL}/api/upload`,
         {
           method: "POST",
+          headers: anonymousUserId ? { "X-Anonymous-User-ID": anonymousUserId } : undefined,
           body: formData,
         }
       );
@@ -1012,8 +1573,7 @@ export default function Home() {
         : null
   ), [activeCalculatorCrop, calculatorDiseaseDetails, calculatorDiseaseId, calculatorUsesPrediction, result]);
   const calculatorContextLoading = Boolean(
-    result
-    && calculatorDiseaseId !== null
+    calculatorDiseaseId !== null
     && !calculatorUsesPrediction
     && !calculatorDiseaseLoadError
     && calculatorDiseaseDetails?.id !== calculatorDiseaseId
@@ -1031,6 +1591,16 @@ export default function Home() {
       crop_name: result.disease.crop_name,
     });
   }
+  const directoryRows = calculatorCrops.map((crop) => ({
+    crop,
+    diseases: calculatorDiseases.filter((disease) => disease.crop_name === crop.name),
+  })).filter(({ crop, diseases }) => {
+    const matchesCrop = !directoryCrop || crop.name === directoryCrop;
+    const query = directorySearch.trim().toLocaleLowerCase();
+    const searchableText = [crop.name, getLocalizedDisplayName(crop.name, language), ...diseases.flatMap((disease) => [disease.name, getLocalizedDisplayName(disease.name, language)])].join(" ").toLocaleLowerCase();
+    const matchesSearch = !query || searchableText.includes(query);
+    return matchesCrop && matchesSearch;
+  });
 
   const displayedRates = useMemo(
     () => calculatorUsesPrediction && (result?.is_healthy || result?.is_uncertain)
@@ -1077,29 +1647,89 @@ export default function Home() {
     );
   };
 
-  const sendChatMessage = async () => {
-    const message = chatMessage.trim();
+  const speakChatResponse = (text: string, responseLanguage: Language = language) => {
+    setLastSpokenText(text);
+    setLastSpokenLanguage(responseLanguage);
+    if (voiceMuted || !speechSynthesisSupported || typeof window === "undefined") return;
+    const synth = window.speechSynthesis;
+    speechGenerationRef.current += 1;
+    const generation = speechGenerationRef.current;
+    synth.cancel();
+    const languageTag = responseLanguage === "ta" ? "ta-IN" : "en-IN";
+    const compatibleVoice = speechVoices.find((voice) => voice.lang.toLowerCase() === languageTag.toLowerCase())
+      ?? speechVoices.find((voice) => voice.lang.toLowerCase().startsWith(`${responseLanguage}-`));
+    if (responseLanguage === "ta" && !compatibleVoice) {
+      setVoiceState("idle");
+      setVoicePaused(false);
+      setVoiceError(t.voiceLanguageUnavailable);
+      return;
+    }
+    setVoiceError("");
+    const pieces = text.match(/[^.!?।\n]+[.!?।\n]*/gu) ?? [text];
+    const chunks = pieces.flatMap((piece) => {
+      const words = piece.trim().split(/\s+/u);
+      const parts: string[] = [];
+      let line = "";
+      for (const word of words) {
+        if (line && `${line} ${word}`.length > 220) { parts.push(line); line = ""; }
+        line = line ? `${line} ${word}` : word;
+      }
+      if (line) parts.push(line);
+      return parts;
+    }).filter(Boolean);
+    const speakNext = () => {
+      if (generation !== speechGenerationRef.current) return;
+      const chunk = chunks.shift();
+      if (!chunk) {
+        setVoiceState("idle");
+        setVoicePaused(false);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      utterance.lang = languageTag;
+      if (compatibleVoice) utterance.voice = compatibleVoice;
+      utterance.rate = responseLanguage === "ta" ? 0.92 : 1;
+      utterance.onstart = () => { if (generation === speechGenerationRef.current) { setVoiceState("speaking"); setVoicePaused(false); } };
+      utterance.onend = () => { if (generation === speechGenerationRef.current) speakNext(); };
+      utterance.onerror = () => {
+        if (generation !== speechGenerationRef.current) return;
+        setVoiceState("idle");
+        setVoicePaused(false);
+        setVoiceError(t.voiceSpeechError);
+      };
+      voiceUtteranceRef.current = utterance;
+      synth.speak(utterance);
+    };
+    speakNext();
+  };
+
+  const sendChatMessage = async (messageOverride?: string) => {
+    const message = (messageOverride ?? chatMessage).trim();
+    const responseLanguage = language;
 
     if (!message || chatLoading) {
       return;
     }
+    setChatRetryMessage("");
 
     setMessages((current) => [
       ...current,
       {
         sender: "user",
         text: message,
+        createdAt: currentTimestamp(),
       },
       {
         sender: "bot",
         text: t.chatThinking,
+        createdAt: currentTimestamp(),
       },
     ]);
 
     setChatMessage("");
     setChatLoading(true);
 
-    const startedAt = Date.now();
+    const startedAt = currentTimestamp();
     if (language === "ta") {
       console.log("[chat:ta] request-start", {
         message: message.slice(0, 120),
@@ -1120,7 +1750,7 @@ export default function Home() {
           disease: result?.disease.name || undefined,
           confidence: result?.confidence ?? undefined,
           disease_id: result?.disease.id ?? undefined,
-          language,
+          language: responseLanguage,
         }),
       });
 
@@ -1129,7 +1759,7 @@ export default function Home() {
       if (language === "ta") {
         console.log("[chat:ta] response", {
           status: response.status,
-          elapsedMs: Date.now() - startedAt,
+          elapsedMs: currentTimestamp() - startedAt,
           responseLength: data?.response?.length || 0,
         });
       }
@@ -1146,17 +1776,19 @@ export default function Home() {
           updated[botIndex] = {
             sender: "bot",
             text: data.response || "I could not return a response.",
+            createdAt: currentTimestamp(),
           };
         }
 
         return updated;
       });
+      speakChatResponse(data.response || "I could not return a response.", responseLanguage);
     } catch (err) {
       console.error(err);
 
       if (language === "ta") {
         console.log("[chat:ta] error", {
-          elapsedMs: Date.now() - startedAt,
+          elapsedMs: currentTimestamp() - startedAt,
         });
       }
 
@@ -1167,14 +1799,102 @@ export default function Home() {
         if (botIndex >= 0) {
           updated[botIndex] = {
             sender: "bot",
-            text: "I could not reach the Plant Guard AI assistant right now. Please try again in a moment.",
+            text: t.chatFailed,
+            createdAt: currentTimestamp(),
           };
         }
 
         return updated;
       });
+      setChatRetryMessage(message);
     } finally {
       setChatLoading(false);
+    }
+  };
+
+  const startVoiceInput = () => {
+    if (voiceState === "listening") {
+      voiceRecognitionRef.current?.stop();
+      setVoiceState("idle");
+      return;
+    }
+    if (!voiceSupported) {
+      setVoiceError(t.voiceUnsupported);
+      return;
+    }
+    const speechWindow = window as VoiceWindow;
+    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceError(t.voiceUnsupported);
+      return;
+    }
+    try {
+      const recognition = new Recognition();
+      recognition.lang = language === "ta" ? "ta-IN" : "en-IN";
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      recognition.onresult = (event) => {
+        const transcript = Array.from(event.results).slice(event.resultIndex).map((result) => result[0]?.transcript ?? "").join(" ").trim();
+        if (!transcript) return;
+        setChatMessage(transcript);
+        const finalResult = Array.from(event.results).some((result) => result.isFinal);
+        if (finalResult) {
+          recognition.stop();
+          void sendChatMessage(transcript);
+        }
+      };
+      recognition.onerror = (event) => {
+        setVoiceState("idle");
+        setVoiceError(event.error === "not-allowed" || event.error === "service-not-allowed" ? t.voicePermissionError : t.voiceError);
+      };
+      recognition.onend = () => setVoiceState((current) => current === "listening" ? "idle" : current);
+      voiceRecognitionRef.current = recognition;
+      setVoiceError("");
+      setVoiceState("listening");
+      recognition.start();
+    } catch {
+      setVoiceState("idle");
+      setVoiceError(t.voiceError);
+    }
+  };
+
+  const stopVoice = () => {
+    voiceRecognitionRef.current?.stop();
+    speechGenerationRef.current += 1;
+    window.speechSynthesis?.cancel();
+    setVoiceState("idle");
+    setVoicePaused(false);
+  };
+
+  const toggleVoiceMute = () => {
+    setVoiceMuted((muted) => {
+      const nextMuted = !muted;
+      if (nextMuted) {
+        speechGenerationRef.current += 1;
+        window.speechSynthesis?.cancel();
+        setVoiceState("idle");
+        setVoicePaused(false);
+      }
+      return nextMuted;
+    });
+  };
+
+  const toggleSpeechPause = () => {
+    if (!speechSynthesisSupported) return;
+    if (voicePaused) window.speechSynthesis.resume();
+    else window.speechSynthesis.pause();
+    setVoicePaused((paused) => !paused);
+  };
+
+  const clearChatConversation = () => {
+    if (!window.confirm(t.chatClearConfirm)) return;
+    stopVoice();
+    setMessages([{ sender: "bot", text: t.welcomeBot, createdAt: currentTimestamp() }]);
+    setChatRetryMessage("");
+    try {
+      if (anonymousUserId) localStorage.removeItem(`plant-guard-chat-v1:${anonymousUserId}`);
+    } catch {
+      // Clearing in-memory conversation still succeeds if browser storage is unavailable.
     }
   };
 
@@ -1200,6 +1920,13 @@ export default function Home() {
   const diagnosisDisclaimer = language === "ta"
     ? "இது ஒரு AI மாதிரி கணிப்பு மட்டுமே; உறுதிப்படுத்தப்பட்ட நோய் கண்டறிதல் அல்ல."
     : "This is an AI model prediction, not a confirmed diagnosis.";
+  const directoryGuidance = directoryDetails ? getDisplayableDiseaseGuidance({
+    disease: directoryDetails,
+    symptoms: directoryDetails.symptoms,
+    causes: directoryDetails.causes,
+    treatments: directoryDetails.treatments,
+    prevention: directoryDetails.prevention,
+  }) : null;
 
   const confidence = result
     ? Math.max(
@@ -1226,6 +1953,7 @@ export default function Home() {
           { label: t.navHome, onClick: () => scrollToSection("home") },
           { label: t.navDetect, onClick: () => scrollToSection("analyzer") },
           { label: t.navHow, onClick: () => scrollToSection("how-it-works") },
+          { label: t.navLibrary, onClick: () => scrollToSection("library") },
           { label: t.navHistory, onClick: () => scrollToSection("history") },
           { label: t.navAbout, onClick: () => scrollToSection("about") },
         ]}
@@ -1257,17 +1985,27 @@ export default function Home() {
               </select>
             </label>
 
+            <button
+              type="button"
+              onClick={() => saveTheme(theme === "dark" ? "light" : "dark")}
+              className="inline-flex min-h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-green-50"
+              aria-label={theme === "dark" ? t.themeLight : t.themeDark}
+              title={theme === "dark" ? t.themeLight : t.themeDark}
+            >
+              {theme === "dark" ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+            </button>
+
             <div className="relative">
               <button
                 onClick={async () => {
                   const nextState = !notificationsOpen;
                   setNotificationsOpen(nextState);
 
-                  if (nextState && notifications.length === 0 && !notificationsLoading) {
+                  if (nextState && !notificationsLoading) {
                     await fetchNotifications();
                   }
                 }}
-                className="relative inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-green-50"
+                className="pg-notification-button relative inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-green-50"
                 aria-label={t.notifications}
               >
                 <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -1281,7 +2019,7 @@ export default function Home() {
               </button>
 
               {notificationsOpen && (
-                <div className="absolute right-0 top-14 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                <div className="pg-notification-panel fixed inset-x-3 bottom-20 top-auto z-[70] max-h-[min(75vh,36rem)] w-auto overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:absolute sm:inset-auto sm:right-0 sm:top-14 sm:max-h-none sm:w-80">
 
                   <div className="flex items-center justify-between border-b p-4">
                     <div>
@@ -1294,9 +2032,12 @@ export default function Home() {
                       </p>
                     </div>
 
-                    <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-bold text-green-700">
-                      {notificationCount}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-bold text-green-700" aria-label={`${notificationCount} unread notifications`}>
+                        {notificationCount}
+                      </span>
+                      {notificationCount > 0 && <button type="button" onClick={() => void markAllNotificationsRead()} disabled={notificationActionBusy} className="text-[11px] font-semibold text-green-800 disabled:opacity-50">{t.notificationsMarkAllRead}</button>}
+                    </div>
                   </div>
 
                   <div className="max-h-80 overflow-y-auto p-2">
@@ -1311,6 +2052,8 @@ export default function Home() {
                         {notificationsError}
                       </div>
                     )}
+
+                    {notificationsActionError && <p role="alert" className="m-2 rounded-lg bg-red-50 p-2 text-xs text-red-700">{notificationsActionError}</p>}
 
                     {!notificationsLoading && !notificationsError && notifications.length === 0 && (
                       <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">
@@ -1336,12 +2079,17 @@ export default function Home() {
                               {new Date(notification.created_at).toLocaleString(language === "ta" ? "ta-IN" : "en-US")}
                             </p>
                           )}
+                          <div className="mt-2 flex gap-3">
+                            {notification.prediction_id && <button type="button" onClick={() => { setViewedHistory(history.find((item) => item.id === notification.prediction_id) ?? null); setNotificationsOpen(false); scrollToSection("history"); }} className="text-xs font-semibold text-green-800">{t.historyView}</button>}
+                            {!notification.is_read && <button type="button" disabled={notificationActionBusy} onClick={() => void markNotificationRead(notification.id)} className="text-xs font-semibold text-slate-600 disabled:opacity-50">{t.notificationsMarkRead}</button>}
+                          </div>
                         </div>
                       </div>
                     ))}
                   </div>
 
                   <div className="border-t bg-slate-50 p-3 text-center">
+                    {notifications.length > 0 && <button type="button" onClick={() => void clearAllNotifications()} disabled={notificationActionBusy} className="mr-4 text-xs font-semibold text-red-700 disabled:opacity-50">{t.notificationsClearAll}</button>}
                     <button
                       onClick={() => setNotificationsOpen(false)}
                       className="text-xs font-semibold text-green-700"
@@ -1376,11 +2124,24 @@ export default function Home() {
             <div className="pg-hero-art">
               <div className="pg-hero-art-label">{t.plantHealthScanner}</div>
               <svg viewBox="0 0 420 360" role="img" aria-label={t.heroIllustration}>
-                <path d="M206 315 C206 243 200 174 173 94" fill="none" stroke="#d6e8d8" strokeWidth="8" strokeLinecap="round" />
-                <path d="M206 256 C151 245 105 213 93 164 C150 158 194 186 206 256Z" fill="#82b98b" />
-                <path d="M196 210 C239 191 277 152 281 106 C229 114 198 148 196 210Z" fill="#a5cb9d" />
-                <path d="M210 291 C257 277 299 243 310 202 C263 201 224 230 210 291Z" fill="#5a9e6d" />
-                <path d="M206 256 L119 172 M198 207 L265 121 M212 282 L294 216" stroke="#e3f0e2" strokeWidth="4" strokeLinecap="round" />
+                <ellipse className="pg-plant-soil" cx="208" cy="316" rx="139" ry="24" fill="#443c2c" />
+                <path d="M77 315 Q98 300 119 315 T161 315 T203 315 T245 315 T287 315 T339 315 L339 340 L77 340Z" fill="#6e583d" opacity=".88" />
+                <g className="pg-plant-growth">
+                  <path className="pg-plant-stem" d="M206 315 C206 243 200 174 173 94" fill="none" stroke="#d6e8d8" strokeWidth="8" strokeLinecap="round" />
+                  <path className="pg-plant-leaf pg-plant-leaf--left" d="M206 256 C151 245 105 213 93 164 C150 158 194 186 206 256Z" fill="#82b98b" />
+                  <path className="pg-plant-leaf pg-plant-leaf--right" d="M196 210 C239 191 277 152 281 106 C229 114 198 148 196 210Z" fill="#a5cb9d" />
+                  <path className="pg-plant-leaf pg-plant-leaf--lower" d="M210 291 C257 277 299 243 310 202 C263 201 224 230 210 291Z" fill="#5a9e6d" />
+                  <path className="pg-plant-veins" d="M206 256 L119 172 M198 207 L265 121 M212 282 L294 216" stroke="#e3f0e2" strokeWidth="3" strokeLinecap="round" />
+                  <g className="pg-plant-bloom">
+                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f2b3a1" />
+                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f5c7a5" transform="rotate(60 173 76)" />
+                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#efad9a" transform="rotate(120 173 76)" />
+                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f6d0a7" transform="rotate(180 173 76)" />
+                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f2b3a1" transform="rotate(240 173 76)" />
+                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f8d2aa" transform="rotate(300 173 76)" />
+                    <circle cx="173" cy="76" r="9" fill="#d89c45" />
+                  </g>
+                </g>
                 <ellipse cx="316" cy="85" rx="50" ry="18" fill="#ffffff" opacity=".2" transform="rotate(-34 316 85)" />
                 <circle cx="104" cy="87" r="34" fill="#ffffff" opacity=".12" />
                 <circle cx="346" cy="276" r="20" fill="#ffffff" opacity=".1" />
@@ -1391,16 +2152,10 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="pg-facts-strip" aria-label="Platform notes">
-        <div><strong>38</strong><span>{t.modelClassesSummary}</span></div>
-        <div><strong>Source</strong><span>{t.verifiedOnly}</span></div>
-        <div><strong>Review</strong><span>{t.fieldLimitSummary}</span></div>
-      </section>
-
       {/* ANALYZER */}
       <section
         id="analyzer"
-        className="scroll-mt-24 px-5 py-20 lg:py-24"
+        className="pg-analyzer scroll-mt-24 px-5 py-20 lg:py-24"
       >
         <div className="mx-auto max-w-6xl">
 
@@ -1418,11 +2173,11 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="mt-12 rounded-[2rem] border border-slate-200 bg-white p-5 shadow-xl md:p-8">
+          <div className="pg-upload-workspace mt-12 rounded-[2rem] border border-slate-200 bg-white p-5 shadow-xl md:p-8">
 
             {/* UPLOAD CARD */}
             <div
-              className={`rounded-[1.5rem] border-2 border-dashed p-8 text-center transition-colors md:p-12 ${isDraggingFile ? "border-green-600 bg-green-100" : "border-green-200 bg-gradient-to-br from-green-50 to-emerald-50"}`}
+              className={`pg-dropzone rounded-[1.5rem] border-2 border-dashed p-8 text-center transition-colors md:p-12 ${isDraggingFile ? "border-green-600 bg-green-100" : "border-green-200 bg-gradient-to-br from-green-50 to-emerald-50"}`}
               onDragOver={(event) => { event.preventDefault(); setIsDraggingFile(true); }}
               onDragLeave={(event) => { if (event.currentTarget === event.target) setIsDraggingFile(false); }}
               onDrop={(event) => { event.preventDefault(); setIsDraggingFile(false); handleSelectedFile(event.dataTransfer.files?.[0]); }}
@@ -1441,7 +2196,8 @@ export default function Home() {
               </p>
               <p className="mt-2 text-sm text-slate-500">{t.dropImage}</p>
 
-              <label className="mt-7 inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-green-700 px-7 py-4 font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-green-800">
+              <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-green-700 px-6 py-3 font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-green-800 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-green-700">
                 <Upload size={18} strokeWidth={1.8} aria-hidden="true" />
                 {t.chooseImage}
 
@@ -1452,6 +2208,11 @@ export default function Home() {
                   className="hidden"
                 />
               </label>
+              <button type="button" onClick={openCamera} className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-green-200 bg-white px-6 py-3 font-bold text-green-900 shadow-sm transition hover:bg-green-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700">
+                <Camera size={18} strokeWidth={1.8} aria-hidden="true" />
+                {t.takePhoto}
+              </button>
+              </div>
 
               <p className="mt-4 text-xs text-slate-400">
                 {t.supportedFormats}
@@ -1492,9 +2253,12 @@ export default function Home() {
                 </div>
 
                 <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
-                  <img
+                  <Image
                     src={preview}
                     alt={language === "ta" ? "தேர்ந்தெடுக்கப்பட்ட தாவர இலை" : "Selected plant leaf"}
+                    width={1000}
+                    height={700}
+                    unoptimized
                     className="mx-auto max-h-[500px] w-full object-contain"
                     onLoad={(event) => {
                       const image = event.currentTarget;
@@ -1582,7 +2346,7 @@ export default function Home() {
         <section
           id="result"
           ref={resultSectionRef}
-          className="scroll-mt-24 bg-slate-100 px-5 py-20"
+          className="pg-result-panel scroll-mt-24 bg-slate-100 px-5 py-20"
         >
           <div className="mx-auto max-w-6xl">
 
@@ -1601,7 +2365,7 @@ export default function Home() {
             </div>
 
             {/* MAIN RESULT */}
-            <div className="mt-12 overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-xl">
+            <div className="pg-result-card mt-12 overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-xl">
 
               <div className="bg-gradient-to-br from-green-700 to-emerald-600 p-8 text-center text-white md:p-12">
 
@@ -1657,9 +2421,17 @@ export default function Home() {
                   </div>
 
                   <p className="mt-3 text-sm text-slate-600">
-                    {result.is_uncertain ? t.uncertainResultNote : result.uncertainty_warning || (language === "ta"
+                    {result.uncertainty_warning || (result.is_uncertain ? t.uncertainResultNote : (language === "ta"
                       ? "இந்த மதிப்பெண் அளவுத்திருத்தம் செய்யப்பட்ட நிகழ்தகவு அல்ல. முடிவை அறிகுறிகளுடன் ஒப்பிட்டு சரிபார்க்கவும்."
-                      : "This score is not a calibrated probability. Check the result against visible symptoms.")}
+                      : "This score is not a calibrated probability. Check the result against visible symptoms."))}
+                  {result.status && (
+                    <p className="mt-2 text-sm font-bold text-slate-800" role="status">{result.status}</p>
+                  )}
+                  {result.is_single_class_crop && result.single_class_disclaimer && (
+                    <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-900" role="note">
+                      {result.single_class_disclaimer}
+                    </p>
+                  )}
                   </p>
                   {result.is_uncertain && (
                     <p className="mt-2 text-sm font-medium text-slate-700">
@@ -1742,6 +2514,7 @@ export default function Home() {
                 <p className="mt-5 leading-7 text-slate-600">
                   {diseaseInfo.about || noVerifiedGuidance}
                 </p>
+                {diseaseInfo.about && result.disease.source_url && <a href={result.disease.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-green-800 underline">{t.sourceReference}</a>}
               </div>
 
               <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-md">
@@ -1766,6 +2539,7 @@ export default function Home() {
                           {symptom.description
                             ? ` — ${symptom.description}`
                             : ""}
+                          {symptom.source_url && <> <a href={symptom.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}
                         </span>
                       </li>
                     )
@@ -1790,6 +2564,7 @@ export default function Home() {
                         {cause.description
                           ? ` — ${cause.description}`
                           : ""}
+                        {cause.source_url && <> <a href={cause.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}
                       </span>
                     </li>
                   )) : <li className="text-slate-500">{noVerifiedGuidance}</li>}
@@ -1829,6 +2604,7 @@ export default function Home() {
                           {treatment.precautions}
                         </p>
                       )}
+                      {treatment.source_url && <a href={treatment.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-green-800 underline">{t.sourceReference}</a>}
 
                       {treatment.application_rates.length > 0 && (
                         <div className="mt-3 rounded-xl bg-orange-50 p-3 text-sm">
@@ -1838,11 +2614,11 @@ export default function Home() {
                           <ul className="mt-2 space-y-2">
                             {treatment.application_rates.map((rate) => (
                               <li key={rate.id}>
-                                <strong>{rate.application_method}:</strong>{" "}
-                                {rate.rate ?? "Not specified"}{" "}
-                                {rate.measurement_unit}
-                                {rate.basis ? ` (${rate.basis})` : ""}
+                                <p><strong>{language === "ta" ? "பொருள் / கலவை:" : "Product / formulation:"}</strong> {rate.product_formulation}</p>
+                                <p className="mt-1"><strong>{language === "ta" ? "பயன்பாட்டு அளவு:" : "Application rate:"}</strong> {rate.rate ?? "Not specified"} {rate.measurement_unit}{rate.basis ? ` (${rate.basis})` : ""}</p>
+                                {rate.application_method && <p className="mt-1"><strong>{language === "ta" ? "முறை:" : "Method:"}</strong> {rate.application_method}</p>}
                                 {rate.notes ? ` — ${rate.notes}` : ""}
+                                {rate.source_url && <a href={rate.source_url} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-green-800 underline">{t.sourceReference}</a>}
                               </li>
                             ))}
                           </ul>
@@ -1883,6 +2659,7 @@ export default function Home() {
                           {item.description
                             ? ` — ${item.description}`
                             : ""}
+                          {item.source_url && <> <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}
                         </span>
                       </li>
                     )
@@ -2260,8 +3037,64 @@ export default function Home() {
         </section>
       )}
 
+      {/* DATABASE-BACKED DIRECTORY */}
+      <section id="library" className="pg-library pg-reveal scroll-mt-24 bg-white px-5 py-20">
+        <div className="mx-auto max-w-6xl">
+          <div className="max-w-3xl">
+            <p className="text-sm font-bold uppercase tracking-widest text-green-700">{t.navLibrary}</p>
+            <h2 className="mt-2 text-3xl font-black text-slate-900">{t.directoryTitle}</h2>
+            <p className="mt-3 text-slate-600">{t.directorySubtitle}</p>
+          </div>
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t.directoryVerifiedNote}</p>
+          <div className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2">
+            <label className="sr-only" htmlFor="directory-search">{t.directorySearch}</label>
+            <input id="directory-search" value={directorySearch} onChange={(event) => setDirectorySearch(event.target.value)} placeholder={t.directorySearch} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700" />
+            <label className="sr-only" htmlFor="directory-crop">{t.directoryAllCrops}</label>
+            <select id="directory-crop" value={directoryCrop} onChange={(event) => setDirectoryCrop(event.target.value)} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm">
+              <option value="">{t.directoryAllCrops}</option>
+              {calculatorCrops.map((crop) => <option key={crop.id} value={crop.name}>{crop.name}</option>)}
+            </select>
+          </div>
+          {catalogLoading ? <p role="status" className="mt-5 rounded-2xl bg-slate-50 p-6 text-slate-600">{t.directoryLoading}</p>
+            : catalogError ? <p role="alert" className="mt-5 rounded-2xl bg-amber-50 p-6 text-amber-900">{t.directoryUnavailable}</p>
+              : directoryRows.length === 0 ? <p className="mt-5 rounded-2xl bg-slate-50 p-6 text-slate-600">{t.directoryEmpty}</p>
+                : <ul className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {directoryRows.map(({ crop, diseases }) => <li key={crop.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h3 className="font-bold text-slate-900">{getLocalizedDisplayName(crop.name, language)}</h3>
+                    {crop.scientific_name && <p className="mt-1 text-xs italic text-slate-500">{crop.scientific_name}</p>}
+                    {diseases.length > 0 ? <ul className="mt-3 flex flex-wrap gap-2">{diseases.map((disease) => <li key={disease.id}><button type="button" onClick={() => { setDirectoryDetails(null); setDirectoryDetailsLoading(true); setDirectoryDetailsError(false); setDirectoryDisease(disease); }} className="rounded-full bg-green-50 px-3 py-2 text-left text-xs font-medium text-green-900 transition hover:bg-green-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700">{getLocalizedDisplayName(disease.name, language)}<span className="sr-only"> — {t.directoryViewDetails}</span></button></li>)}</ul> : <p className="mt-3 text-sm text-slate-500">{t.noDiseasesForCrop}</p>}
+                  </li>)}
+                </ul>}
+        </div>
+      </section>
+
+      {directoryDisease && (
+        <div className="pg-modal-backdrop z-[90]" onMouseDown={(event) => { if (event.target === event.currentTarget) setDirectoryDisease(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="directory-disease-title" className="pg-modal">
+            <div className="pg-modal-header">
+              <div>
+                <p className="pg-eyebrow">{getLocalizedDisplayName(directoryDisease.crop_name, language)}</p>
+                <h2 id="directory-disease-title" className="mt-1">{getLocalizedDisplayName(directoryDisease.name, language)}</h2>
+              </div>
+              <button type="button" onClick={() => setDirectoryDisease(null)} className="pg-button pg-button--quiet" aria-label={t.notificationsClose}><X size={18} aria-hidden="true" /></button>
+            </div>
+            {directoryDetailsLoading && <p role="status" className="mt-4 text-sm text-slate-600">{t.directoryDetailsLoading}</p>}
+            {directoryDetailsError && <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t.directoryDetailsUnavailable}</p>}
+            {directoryDetails && directoryGuidance && (
+              <div className="mt-5 space-y-5 text-sm leading-6 text-slate-700">
+                <section><h3 className="font-bold text-slate-900">{t.aboutCondition}</h3><p className="mt-1">{directoryGuidance.about || t.directoryDetailsUnavailable}</p>{directoryGuidance.about && directoryDetails.source_url && <a className="mt-1 inline-block text-green-800 underline" href={directoryDetails.source_url} target="_blank" rel="noreferrer">{t.sourceReference}</a>}</section>
+                <section><h3 className="font-bold text-slate-900">{t.commonSymptoms}</h3>{directoryGuidance.symptoms.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{directoryGuidance.symptoms.map((item) => <li key={item.id}>{item.name}{item.description ? ` — ${item.description}` : ""}{item.source_url && <> <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}</li>)}</ul> : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold text-slate-900">{t.possibleCauses}</h3>{directoryGuidance.causes.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{directoryGuidance.causes.map((item) => <li key={item.id}>{item.name}{item.description ? ` — ${item.description}` : ""}{item.source_url && <> <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}</li>)}</ul> : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold text-slate-900">{t.treatment}</h3>{directoryGuidance.treatments.length ? directoryGuidance.treatments.map((item) => <div key={item.id} className="mt-1"><p className="font-semibold">{item.name}</p>{item.description && <p>{item.description}</p>}{item.instructions && <p>{item.instructions}</p>}{item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a>}</div>) : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold text-slate-900">{t.preventionTips}</h3>{directoryGuidance.prevention.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{directoryGuidance.prevention.map((item) => <li key={item.id}>{item.title}{item.description ? ` — ${item.description}` : ""}{item.source_url && <> <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}</li>)}</ul> : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
       {/* SAVED PREDICTIONS */}
-      <section id="history" className="scroll-mt-24 bg-slate-50 px-5 py-20">
+      <section id="history" className="pg-history pg-reveal scroll-mt-24 bg-slate-50 px-5 py-20">
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -2272,6 +3105,7 @@ export default function Home() {
                 {t.historyTitle}
               </h2>
               <p className="mt-2 text-slate-600">{t.historySubtitle}</p>
+              <p className="mt-2 max-w-3xl text-xs leading-5 text-slate-500">{t.anonymousHistoryNote}</p>
             </div>
             <button
               onClick={() => {
@@ -2288,7 +3122,7 @@ export default function Home() {
             <p className="mt-6 rounded-2xl bg-white p-6 text-slate-500">{t.historyLoading}</p>
           ) : historyError ? (
             <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-amber-900">
-              {t.historyError}
+              {!anonymousUserId ? t.sessionUnavailable : t.historyError}
             </div>
           ) : history.length === 0 ? (
             <p className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">
@@ -2323,10 +3157,12 @@ export default function Home() {
                 <li key={item.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <div className="flex items-start gap-4">
                     {item.image_url && (
-                      <img
-                        src={`${API_BASE_URL}/${item.image_url.replace(/^\/+/, "")}`}
+                      <Image
+                        src={`${API_BASE_URL}/${item.image_url.replace(/^\/+/, "")}?anonymous_id=${encodeURIComponent(anonymousUserId || "")}`}
                         alt={`Saved plant image for ${item.disease_name} prediction`}
-                        loading="lazy"
+                        width={80}
+                        height={80}
+                        unoptimized
                         onError={(event) => {
                           event.currentTarget.style.display = "none";
                         }}
@@ -2348,6 +3184,10 @@ export default function Home() {
                           ? new Date(item.created_at).toLocaleString(language === "ta" ? "ta-IN" : "en-US")
                           : "—"}
                       </p>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <Button variant="secondary" type="button" onClick={() => setViewedHistory(item)} aria-label={`${t.historyView}: ${item.disease_name}`}><Eye size={16} aria-hidden="true" />{t.historyView}</Button>
+                        <Button variant="danger" type="button" onClick={() => setHistoryDeleteCandidate(item)} aria-label={`${t.historyDelete}: ${item.disease_name}`}><Trash2 size={16} aria-hidden="true" />{t.historyDelete}</Button>
+                      </div>
                     </div>
                   </div>
                 </li>
@@ -2355,13 +3195,27 @@ export default function Home() {
               </ul>}
             </>
           )}
+          {historyActionError && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{historyActionError}</p>}
+          {viewedHistory && (
+            <Modal title={t.historyRecordDetails} onClose={() => setViewedHistory(null)}>
+              {viewedHistory.image_url && <Image src={`${API_BASE_URL}/${viewedHistory.image_url.replace(/^\/+/, "")}?anonymous_id=${encodeURIComponent(anonymousUserId || "")}`} alt={`${viewedHistory.crop_name} ${viewedHistory.disease_name}`} width={640} height={440} unoptimized className="mb-4 max-h-72 w-full rounded-xl bg-slate-50 object-contain" />}
+              <dl className="grid gap-3 sm:grid-cols-2">
+                <div><dt className="text-xs text-slate-500">{t.cropLabel}</dt><dd className="font-semibold">{viewedHistory.crop_name}</dd></div>
+                <div><dt className="text-xs text-slate-500">{t.diseaseLabel}</dt><dd className="font-semibold">{viewedHistory.disease_name}</dd></div>
+                <div><dt className="text-xs text-slate-500">{t.modelConfidence}</dt><dd className="font-semibold">{viewedHistory.confidence === null ? "—" : `${viewedHistory.confidence.toFixed(2)}%`}</dd></div>
+                <div><dt className="text-xs text-slate-500">{t.historyTitle}</dt><dd>{viewedHistory.created_at ? new Date(viewedHistory.created_at).toLocaleString(language === "ta" ? "ta-IN" : "en-US") : "—"}</dd></div>
+              </dl>
+              <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t.guidanceAvailabilityNote}</p>
+            </Modal>
+          )}
+          {historyDeleteCandidate && <ConfirmationDialog title={t.historyDeleteTitle} description={t.historyDeleteDescription} confirmLabel={t.historyDeleteConfirm} cancelLabel={t.historyDeleteCancel} busy={historyDeleteBusy} onCancel={() => setHistoryDeleteCandidate(null)} onConfirm={() => void deleteHistoryRecord()} />}
         </div>
       </section>
 
       {/* HOW IT WORKS */}
       <section
         id="how-it-works"
-        className="scroll-mt-24 bg-white px-5 py-24"
+        className="pg-how pg-reveal scroll-mt-24 bg-white px-5 py-24"
       >
         <div className="mx-auto max-w-6xl">
 
@@ -2447,7 +3301,7 @@ export default function Home() {
       </section>
 
       {/* FEATURES */}
-      <section className="bg-slate-50 px-5 py-24">
+      <section className="pg-features pg-reveal bg-slate-50 px-5 py-24">
         <div className="mx-auto max-w-6xl">
 
           <div className="text-center">
@@ -2507,10 +3361,33 @@ export default function Home() {
         </div>
       </section>
 
+      {/* FAQ */}
+      <section className="pg-faq pg-reveal bg-slate-50 px-5 py-20">
+        <div className="mx-auto max-w-4xl">
+          <h2 className="text-center text-3xl font-black text-slate-900 sm:text-4xl">{t.faqTitle}</h2>
+          <div className="mt-8 space-y-3">
+            {[
+              [t.faqHistoryQuestion, t.faqHistoryAnswer],
+              [t.faqScoreQuestion, t.faqScoreAnswer],
+              [t.faqGuidanceQuestion, t.faqGuidanceAnswer],
+              [t.faqPhotoQuestion, t.faqPhotoAnswer],
+            ].map(([question, answer]) => (
+              <details key={question} className="group rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm transition-shadow hover:shadow-md">
+                <summary className="cursor-pointer list-none pr-8 text-base font-bold text-slate-800 marker:hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-green-700 sm:text-lg">
+                  {question}
+                  <span aria-hidden="true" className="float-right text-xl text-green-700 transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 max-w-3xl leading-7 text-slate-600">{answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ABOUT */}
 <section
   id="about"
-  className="scroll-mt-24 bg-white px-5 py-24"
+  className="pg-about pg-reveal scroll-mt-24 bg-white px-5 py-24"
 >
   <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-2 lg:items-center">
 
@@ -2607,7 +3484,7 @@ export default function Home() {
 </section>
 
       {/* CTA */}
-      <section className="px-5 py-20">
+      <section className="pg-cta pg-reveal px-5 py-20">
         <div className="mx-auto max-w-6xl overflow-hidden rounded-[2rem] bg-gradient-to-r from-green-700 to-emerald-600 p-8 text-center text-white shadow-xl md:p-14">
 
           <div className="text-white">
@@ -2633,7 +3510,7 @@ export default function Home() {
       </section>
 
       {/* FOOTER */}
-      <footer className="border-t border-slate-800 bg-slate-950 px-5 py-10 text-white md:py-12">
+      <footer className="pg-footer border-t border-slate-800 bg-slate-950 px-5 py-10 text-white md:py-12">
 
         <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-3">
 
@@ -2708,17 +3585,12 @@ export default function Home() {
           </div>
 
           <div>
-            <h3 className="font-bold">
-              {t.projectLink}
-            </h3>
-
-            <p className="mt-4 text-sm leading-6 text-slate-400">
-              B.Tech Artificial Intelligence & Data Science
-            </p>
-
-            <p className="mt-3 text-sm text-slate-500">
-              {t.miniProject}
-            </p>
+            <h3 className="font-bold">{t.footerProduct}</h3>
+            <nav aria-label={t.footerProduct} className="mt-4 flex flex-col items-start gap-3 text-sm">
+              <a href="#library" onClick={(event) => { event.preventDefault(); scrollToSection("library"); }} className="text-slate-400 transition hover:text-white">{t.navLibrary}</a>
+              <a href="#history" onClick={(event) => { event.preventDefault(); scrollToSection("history"); }} className="text-slate-400 transition hover:text-white">{t.navHistory}</a>
+              <a href="#chatbot" onClick={(event) => { event.preventDefault(); setChatOpen(true); }} className="text-slate-400 transition hover:text-white">{t.chatbotTitle}</a>
+            </nav>
           </div>
 
         </div>
@@ -2734,9 +3606,36 @@ export default function Home() {
 
       </footer>
 
+      {cameraOpen && (
+        <div className="pg-modal-backdrop z-[100]" onMouseDown={(event) => { if (event.target === event.currentTarget) closeCamera(); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="camera-title" className="pg-modal w-full max-w-2xl">
+            <div className="pg-modal-header">
+              <h2 id="camera-title">{t.cameraTitle}</h2>
+              <button type="button" onClick={closeCamera} className="pg-button pg-button--quiet" aria-label={t.cameraClose}><X size={18} aria-hidden="true" /></button>
+            </div>
+            <div className="mt-4 overflow-hidden rounded-2xl bg-slate-950">
+              {cameraCapturedImage
+                ? <Image src={cameraCapturedImage} alt={language === "ta" ? "பிடிக்கப்பட்ட இலைப் புகைப்படம்" : "Captured leaf photo"} width={1280} height={960} unoptimized className="max-h-[60vh] w-full object-contain" />
+                : <video ref={cameraVideoRef} autoPlay playsInline muted className="max-h-[60vh] min-h-56 w-full object-contain" />}
+            </div>
+            {cameraLoading && <p role="status" className="mt-3 text-sm text-slate-500">{t.cameraLoading}</p>}
+            {cameraError && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{cameraError}</p>}
+            <div className="pg-modal-actions flex-wrap">
+              <button type="button" onClick={closeCamera} className="pg-button pg-button--secondary">{t.cameraClose}</button>
+              {cameraCapturedImage
+                ? <>
+                    <button type="button" onClick={() => { setCameraCapturedImage(null); setCameraError(""); }} className="pg-button pg-button--secondary">{t.cameraRetake}</button>
+                    <button type="button" onClick={() => void confirmCameraPhoto()} className="pg-button pg-button--primary">{t.cameraConfirm}</button>
+                  </>
+                : <button type="button" onClick={captureCameraPhoto} disabled={cameraLoading || Boolean(cameraError)} className="pg-button pg-button--primary"><Camera size={17} aria-hidden="true" />{t.cameraCapture}</button>}
+            </div>
+          </section>
+        </div>
+      )}
+
       {/* CHATBOT */}
       {chatOpen && (
-        <div className="fixed bottom-24 right-5 z-[60] flex h-[520px] w-[350px] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl sm:right-7">
+        <div className="pg-chat-panel fixed inset-x-3 bottom-3 top-auto z-[60] flex h-[min(86dvh,720px)] flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:inset-x-auto sm:top-auto sm:bottom-24 sm:right-7 sm:h-[min(680px,calc(100dvh-8rem))] sm:w-[390px] sm:rounded-3xl sm:pb-0">
 
           {/* CHAT HEADER */}
           <div className="bg-gradient-to-r from-green-700 to-emerald-600 p-5 text-white">
@@ -2756,12 +3655,15 @@ export default function Home() {
 
                   <div className="mt-0.5 flex items-center gap-1.5 text-xs text-green-100">
                     <span className="h-2 w-2 rounded-full bg-green-300" />
-                    {t.chatInline}
+                    {voiceState === "listening" ? t.voiceListening : voiceState === "speaking" ? t.voiceSpeaking : t.chatInline}
                   </div>
                 </div>
 
               </div>
 
+              <button type="button" onClick={clearChatConversation} className="rounded-xl p-2 text-white transition hover:bg-white/10" aria-label={t.chatClear} title={t.chatClear}>
+                <Trash2 size={18} aria-hidden="true" />
+              </button>
               <button
                 onClick={() => setChatOpen(false)}
                 className="rounded-xl p-2 text-white transition hover:bg-white/10"
@@ -2797,17 +3699,36 @@ export default function Home() {
                       : "rounded-bl-md bg-white text-slate-700 shadow-sm"
                   }`}
                 >
-                  {message.text}
+                  {message.sender === "bot" && message.text === t.chatThinking ? <span className="inline-flex items-center gap-2"><LoaderCircle size={15} className="animate-spin" aria-hidden="true" />{message.text}</span> : message.text}
+                  {message.createdAt && <time className={`mt-1 block text-[10px] ${message.sender === "user" ? "text-green-100" : "text-slate-400"}`} dateTime={new Date(message.createdAt).toISOString()}>{new Date(message.createdAt).toLocaleTimeString(language === "ta" ? "ta-IN" : "en-IN", { hour: "numeric", minute: "2-digit" })}</time>}
                 </div>
 
               </div>
             ))}
+
+            {messages.length <= 1 && <div className="flex flex-wrap gap-2">{[t.chatSuggestionSymptoms, t.chatSuggestionPrevention, t.chatSuggestionUse].map((question) => <button key={question} type="button" onClick={() => void sendChatMessage(question)} disabled={chatLoading} className="rounded-full border border-green-200 bg-white px-3 py-2 text-left text-xs font-medium text-green-900 hover:bg-green-50 disabled:opacity-50">{question}</button>)}</div>}
+            {chatRetryMessage && <button type="button" onClick={() => void sendChatMessage(chatRetryMessage)} disabled={chatLoading} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 disabled:opacity-50">{t.chatRetry}</button>}
 
           </div>
 
           {/* CHAT INPUT */}
           <div className="border-t bg-white p-3">
 
+            {voiceError && <p role="status" className="mb-2 text-xs text-amber-800">{voiceError}</p>}
+            <p className="mb-2 text-[10px] leading-4 text-slate-500">{t.voicePrivacyDisclosure}</p>
+            {!speechSynthesisSupported && <p className="mb-2 text-xs text-slate-500">{t.voiceNoSpeech}</p>}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <label className="sr-only" htmlFor="chat-language">{t.chatLanguage}</label>
+              <select id="chat-language" value={language} onChange={(event) => handleLanguageChange(event.target.value as Language)} aria-label={t.chatLanguage} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700">
+                <option value="en">English (India)</option>
+                <option value="ta">தமிழ் (India)</option>
+              </select>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={() => { if (voiceState === "speaking") toggleSpeechPause(); else speakChatResponse(lastSpokenText, lastSpokenLanguage); }} disabled={!speechSynthesisSupported || voiceMuted || (!lastSpokenText && voiceState !== "speaking")} aria-label={voicePaused ? "Resume spoken reply" : voiceState === "speaking" ? "Pause spoken reply" : "Play last reply"} title={voicePaused ? "Resume" : voiceState === "speaking" ? "Pause" : "Play last reply"} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-40">{voiceState === "speaking" && !voicePaused ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}</button>
+                <button type="button" onClick={stopVoice} disabled={voiceState === "idle" && !voicePaused} aria-label={t.voiceStop} title={t.voiceStop} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-40"><Square size={15} aria-hidden="true" /></button>
+                <button type="button" onClick={toggleVoiceMute} disabled={!speechSynthesisSupported} aria-label={voiceMuted ? t.voiceUnmute : t.voiceMute} title={voiceMuted ? t.voiceUnmute : t.voiceMute} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-40">{voiceMuted ? <VolumeX size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}</button>
+              </div>
+            </div>
             <div className="flex items-center gap-2">
 
               <input
@@ -2826,8 +3747,12 @@ export default function Home() {
                 className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm outline-none focus:border-green-500 focus:ring-2 focus:ring-green-100 disabled:cursor-not-allowed disabled:opacity-60"
               />
 
+              <button type="button" onClick={startVoiceInput} disabled={chatLoading || voiceState === "speaking"} aria-label={voiceState === "listening" ? t.voiceStop : t.voiceListen} title={voiceState === "listening" ? t.voiceStop : t.voiceListen} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${voiceState === "listening" ? "animate-pulse border-red-300 bg-red-50 text-red-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"} disabled:opacity-50`}>
+                {voiceState === "listening" ? <MicOff size={18} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
+              </button>
+
               <button
-                onClick={sendChatMessage}
+                onClick={() => void sendChatMessage()}
                 disabled={chatLoading}
                 className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-green-700 px-3 text-sm font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-60"
                 aria-label={language === "ta" ? "அனுப்பு" : "Send"}
@@ -2845,7 +3770,7 @@ export default function Home() {
       {/* FLOATING CHAT BUTTON */}
       <button
         onClick={() => setChatOpen(!chatOpen)}
-        className="fixed bottom-6 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-green-700 text-white shadow-2xl shadow-green-900/30 transition hover:scale-105 hover:bg-green-800 sm:right-7"
+        className="pg-chat-launcher fixed bottom-6 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-green-700 text-white shadow-2xl shadow-green-900/30 transition hover:scale-105 hover:bg-green-800 sm:right-7"
         aria-label={chatOpen ? (language === "ta" ? "அரட்டையை மூடு" : "Close assistant") : (language === "ta" ? "உதவியாளரைத் திற" : "Open Plant Guard AI assistant")}
       >
         {chatOpen ? <X size={22} aria-hidden="true" /> : <MessageCircle size={23} aria-hidden="true" />}

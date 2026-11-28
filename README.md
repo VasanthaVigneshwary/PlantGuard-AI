@@ -30,7 +30,13 @@ The 38 classes cover Apple, Blueberry, Cherry, Corn (maize), Grape, Orange, Peac
    .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
    ```
 
-4. Start the API from the repository root:
+4. Apply the additive anonymous-history migration after setting up the database. It adds a nullable SHA-256 identity key and a unique index; it does not rewrite or delete existing rows:
+
+   ```powershell
+   psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f database\migrations\20261127_anonymous_visitors.sql
+   ```
+
+5. Start the API from the repository root:
 
    ```powershell
    .\.venv\Scripts\python.exe -m uvicorn main:app --app-dir backend --reload
@@ -69,6 +75,8 @@ From `frontend/`:
 ```powershell
 npm run build
 npm run lint
+npx tsc --noEmit
+node --test tests/*.test.mjs
 npm run test:calculator
 ```
 
@@ -80,12 +88,14 @@ The model smoke checks use two available images to verify loading, input/output 
 
 - Image upload validates file content, limits uploads to 10 MB, rejects very large pixel dimensions, uses a generated temporary file, and removes that file after inference.
 - The API retrieves disease details from PostgreSQL. When a class has no matching record, the response contains no invented disease guidance.
-- Prediction history stores the raw score as a fraction in PostgreSQL and exposes the existing API field as a percentage. Uploaded image bytes are not retained.
+- New prediction history is scoped to a random browser UUID v4; PostgreSQL stores only its SHA-256 key. Records and saved images are returned or deleted only for that owner. Existing pre-migration rows are preserved and are not exposed to new anonymous visitors. Clearing browser storage or changing devices can make anonymous history inaccessible; no recovery mechanism is provided.
 - The local database has complete class-key coverage. That does not verify the scientific quality of every description or treatment entry.
 - The current database contains 27 application-rate rows, and the read-only audit finds none verified. Rates stay out of the API and calculator until a reviewer confirms an authoritative source and records `Product/formulation: <exact label>; [verified]; Source: <HTTPS URL>` in the rate notes. Accepted source hosts are government (`.gov`, `.gov.in`), educational (`.edu`), Tamil Nadu Agricultural University (`.ac.in`), and FAO domains. The area calculator currently supports only exact `g/acre`, `kg/acre`, or `ml/acre` rates with a `per acre` basis; it performs no unit conversions. The UI keeps the affected-area field available when a rate is unavailable and calculates only a rate tied to the selected disease with complete verification metadata.
 - English and Tamil interface strings are available. Agricultural database entries are shown in Tamil only where a translation exists; untranslated technical material remains in its source language.
-- The chatbot uses keyword matching and database content. It is not a general-purpose LLM, and microphone input or scheduled notifications are not implemented.
-- Notifications show database records only. Empty notification history remains empty; no scheduler or delivery service is claimed.
+- The single-page interface includes responsive navigation, a locally persisted light/dark theme, a keyboard-operable FAQ, crop/disease directory, and a camera capture input that requests the rear camera where supported by mobile browsers. Theme and language preferences persist in browser storage when available.
+- Chat speech recognition and synthesis use browser Web Speech APIs where supported; raw audio is not uploaded to the Plant Guard API. Browser support and available voices vary.
+- The chatbot uses keyword matching and database content. It is not a general-purpose LLM. Chat history is kept in browser storage. Optional voice input/output uses browser speech APIs; depending on browser settings, the speech provider may process audio. Raw microphone audio is not sent to the Plant Guard API.
+- Notifications show database records only. Read, mark-all-read, and clear actions are scoped to the anonymous user; no scheduler or delivery service is claimed.
 - The area calculator accepts and validates affected acres even when a verified rate is unavailable. It only calculates from an exact-disease rate with an explicit product/formulation, verified authoritative source, and supported unit.
 
 ## API routes
@@ -94,8 +104,10 @@ The model smoke checks use two available images to verify loading, input/output 
 - `GET /api/db-test` — PostgreSQL connectivity.
 - `GET /api/crops`, `GET /api/diseases`, `GET /api/diseases/{id}` — knowledge-base lookup.
 - `POST /api/upload` — image validation, ONNX inference, database lookup, and history persistence.
-- `GET /api/history` — recent prediction history.
-- `GET /api/notifications` — database notifications.
+- `GET /api/history` — recent prediction history for `X-Anonymous-User-ID`.
+- `DELETE /api/history/{id}` — delete an owned prediction and its saved image.
+- `GET /api/notifications` — notifications for `X-Anonymous-User-ID`.
+- `PATCH /api/notifications/{id}/read`, `POST /api/notifications/read-all`, `DELETE /api/notifications` — owner-scoped notification management.
 - `POST /api/chat` — retrieval-based plant-health responses.
 
 ## Demonstration checklist

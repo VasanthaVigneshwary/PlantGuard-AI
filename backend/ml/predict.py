@@ -22,6 +22,17 @@ IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 _session = None
 _class_names = []
+_class_ids: List[str] = []
+_canonical_keys: List[str] = []
+
+LOW_CONFIDENCE_THRESHOLD = 0.45
+HIGH_CONFIDENCE_THRESHOLD = 0.75
+HIGH_CONFIDENCE_MARGIN = 0.20
+SINGLE_CLASS_CONFIDENCE_THRESHOLD = 0.85
+SINGLE_CLASS_DISCLAIMER = (
+    "This crop is represented by one model class. The result only indicates similarity "
+    "to that trained class and cannot rule out other diseases or a healthy condition."
+)
 
 
 class ImageQualityError(ValueError):
@@ -66,13 +77,14 @@ def validate_inference_signature(session: ort.InferenceSession) -> None:
 
 def get_class_names() -> List[str]:
     """Load labels and reject disagreement between the indexed and text lists."""
-    global _class_names
+    global _class_names, _class_ids, _canonical_keys
     if not _class_names:
         json_classes = None
+        metadata = {}
         if CLASSES_JSON_PATH.exists():
             with open(CLASSES_JSON_PATH, "r", encoding="utf-8") as f:
-                meta = json.load(f)
-                json_classes = meta.get("classes")
+                metadata = json.load(f)
+                json_classes = metadata.get("classes")
         text_classes = None
         if CLASS_NAMES_TXT_PATH.exists():
             with open(CLASS_NAMES_TXT_PATH, "r", encoding="utf-8") as f:
@@ -93,6 +105,23 @@ def get_class_names() -> List[str]:
                 or not all(isinstance(label, str) and label for label in _class_names)
                 or len(_class_names) != len(set(_class_names))):
             raise RuntimeError("Failed to load class names list.")
+        expected_ids = [f"class_{index:02d}" for index in range(len(_class_names))]
+        metadata_ids = metadata.get("class_ids")
+        if metadata_ids is not None and metadata_ids != expected_ids:
+            raise RuntimeError("classes.json class_ids do not match the model output order")
+        metadata_keys = metadata.get("canonical_keys")
+        if metadata_keys is not None and (
+            not isinstance(metadata_keys, list)
+            or len(metadata_keys) != len(_class_names)
+            or not all(isinstance(key, str) and key for key in metadata_keys)
+            or len(metadata_keys) != len(set(metadata_keys))
+        ):
+            raise RuntimeError("classes.json canonical_keys must contain one unique key per model output")
+        _class_ids = metadata_ids or expected_ids
+        _canonical_keys = metadata_keys or [
+            label.lower().replace("___", "_").replace(" ", "_").replace(",", "").replace("(", "").replace(")", "")
+            for label in _class_names
+        ]
     return _class_names
 
 
@@ -184,7 +213,7 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
     exp_logits = np.exp(shifted_logits)
     probs = exp_logits / np.sum(exp_logits)
 
-    # 7. Shannon entropy for uncertainty detection
+    # 7. Shannon entropy is reported for diagnostics; it is not a calibrated OOD score.
     entropy = float(-np.sum(probs * np.log(probs + 1e-12)))
 
     # 8. Top predictions
@@ -193,20 +222,39 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
     top_confidence = float(probs[top_index])
     confidence_percentage = round(top_confidence * 100, 2)
     predicted_class = classes[top_index]
+    top2_index = int(sorted_indices[1])
+    top2_confidence = float(probs[top2_index])
+    confidence_margin = top_confidence - top2_confidence
 
     crop_name, condition_name, is_healthy = parse_class_label(predicted_class)
     parsed_classes = [parse_class_label(label) for label in classes]
     crop_classes = [label for label in parsed_classes if label[0] == crop_name]
     crop_has_healthy_class = any(label[2] for label in crop_classes)
     crop_has_disease_class = any(not label[2] for label in crop_classes)
-    score_threshold = get_uncertainty_score_threshold()
-    score_below_threshold = top_confidence < score_threshold
-    is_uncertain = score_below_threshold or not (crop_has_healthy_class and crop_has_disease_class)
+    is_single_class_crop = len(crop_classes) == 1
+    class_id = _class_ids[top_index] if len(_class_ids) == len(classes) else f"class_{top_index:02d}"
+    canonical_key = _canonical_keys[top_index] if len(_canonical_keys) == len(classes) else predicted_class
+
+    if top_confidence < LOW_CONFIDENCE_THRESHOLD or (
+        is_single_class_crop and top_confidence < SINGLE_CLASS_CONFIDENCE_THRESHOLD
+    ):
+        confidence_tier = "LOW_CONFIDENCE_OOD"
+        diagnosis_action = "REJECT_PREDICTION"
+    elif top_confidence >= HIGH_CONFIDENCE_THRESHOLD and confidence_margin >= HIGH_CONFIDENCE_MARGIN:
+        confidence_tier = "HIGH_CONFIDENCE"
+        diagnosis_action = "ACCEPT_PREDICTION"
+    else:
+        confidence_tier = "MODERATE_AMBIGUOUS"
+        diagnosis_action = "RETURN_TOP_K_RECAPTURE_PROMPT"
+    is_uncertain = confidence_tier != "HIGH_CONFIDENCE"
+    diagnosis_suppressed = confidence_tier == "LOW_CONFIDENCE_OOD"
 
     top_predictions = []
     for idx in sorted_indices[:top_k]:
         c_name, cond, _ = parse_class_label(classes[idx])
         top_predictions.append({
+            "class_id": _class_ids[idx] if len(_class_ids) == len(classes) else f"class_{idx:02d}",
+            "canonical_key": _canonical_keys[idx] if len(_canonical_keys) == len(classes) else classes[idx],
             "class": classes[idx],
             "display_name": f"{c_name} — {cond}",
             "crop": c_name,
@@ -216,42 +264,55 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
             "confidence": round(float(probs[idx]) * 100, 2),
         })
 
-    # Softmax cannot establish that an image is in-domain. In addition, crops
-    # without both healthy and disease labels cannot support that distinction.
-    status = "Uncalibrated model score"
-    if not crop_has_disease_class and crop_has_healthy_class:
-        status = "Uncertain: disease classes are not supported for this crop"
-        coverage_warning = (
-            f"The model has no disease classes for {crop_name}; a healthy-class result "
-            "cannot rule out disease."
+    # These operational tiers follow Document 1. Softmax scores are still
+    # uncalibrated, so the tiers are gates, not measured probabilities.
+    status_by_tier = {
+        "HIGH_CONFIDENCE": "High confidence result.",
+        "MODERATE_AMBIGUOUS": "Moderate confidence result. Consider verifying the symptoms.",
+        "LOW_CONFIDENCE_OOD": "Low confidence result. Manual verification is strongly recommended.",
+    }
+    if confidence_tier == "MODERATE_AMBIGUOUS":
+        tier_warning = (
+            "Multiple potential leaf conditions detected. Please re-take a closer, "
+            "single-leaf photo under direct natural lighting."
         )
+    elif diagnosis_suppressed:
+        tier_warning = "Uncertain / unsupported crop or unclear image. Unable to establish a confident diagnosis."
+    else:
+        tier_warning = ""
+    if is_single_class_crop:
+        coverage_warning = SINGLE_CLASS_DISCLAIMER
     elif not crop_has_healthy_class:
-        status = "Uncertain: healthy class is not supported for this crop"
-        coverage_warning = (
-            f"The model has no healthy class for {crop_name}; a disease-class result "
-            "cannot confirm disease."
-        )
-    elif score_below_threshold:
-        status = "Uncertain: model score is below the validation-selected threshold"
-        coverage_warning = (
-            f"The model score is below the validation-selected threshold ({score_threshold:.2f}); "
-            "this threshold is a selective-prediction heuristic, not a calibrated probability."
-        )
+        coverage_warning = f"The model has no healthy class for {crop_name}; a disease-class result cannot confirm disease."
+    elif not crop_has_disease_class:
+        coverage_warning = f"The model has no disease classes for {crop_name}; a healthy-class result cannot rule out disease."
     else:
         coverage_warning = ""
     uncertainty_warning = " ".join(part for part in (
+        tier_warning,
         coverage_warning,
         "This model score is not a calibrated probability, and unsupported images may still receive a class prediction. Treat the result as a candidate and verify it using visible symptoms or qualified agricultural guidance.",
     ) if part)
     return {
         "disease": predicted_class,
+        "class_id": class_id,
+        "canonical_key": canonical_key,
         "crop": crop_name,
         "condition": condition_name,
         "is_healthy": is_healthy,
+        "is_single_class_crop": is_single_class_crop,
+        "single_class_disclaimer": SINGLE_CLASS_DISCLAIMER if is_single_class_crop else None,
+        "confidence_tier": confidence_tier,
+        "confidence_margin": round(confidence_margin, 6),
+        "diagnosis_action": diagnosis_action,
+        "diagnosis_accepted": confidence_tier == "HIGH_CONFIDENCE",
+        "diagnosis_suppressed": diagnosis_suppressed,
+        "ood_flag": diagnosis_suppressed,
+        "ood_detection_method": "Confidence gate; not a validated OOD detector",
         "is_uncertain": is_uncertain,
         "uncertain": is_uncertain,
         "confidence": confidence_percentage,
-        "status": status,
+        "status": status_by_tier[confidence_tier],
         "uncertainty_warning": uncertainty_warning,
         "entropy": round(entropy, 3),
         "top_predictions": top_predictions,

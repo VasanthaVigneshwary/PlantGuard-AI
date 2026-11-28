@@ -24,6 +24,7 @@ class PlantApiTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
         self.image_bytes = (PROJECT_ROOT / "test_images" / "sample_leaf.jpg").read_bytes()
+        self.session_headers = {"X-Anonymous-User-ID": "93f2b4dd-1f62-4a9e-85c1-1b92046d4ae2"}
 
     def test_health_route(self):
         response = self.client.get("/")
@@ -75,7 +76,7 @@ class PlantApiTests(unittest.TestCase):
     def test_prediction_without_knowledge_record_is_honest_and_saved(self):
         seen_temp_paths = []
 
-        def predict(temp_path):
+        def predict(temp_path, **kwargs):
             path = Path(temp_path)
             self.assertTrue(path.is_file())
             seen_temp_paths.append(path)
@@ -94,10 +95,13 @@ class PlantApiTests(unittest.TestCase):
             patch("routes.plant.predict_disease", side_effect=predict),
             patch("routes.plant.get_disease_details_by_prediction", return_value=None),
             patch("routes.plant.save_prediction", return_value=17) as save_prediction,
+            patch("routes.plant.ensure_anonymous_user", return_value=9),
+            patch("routes.plant.create_prediction_notification", return_value=True) as create_notification,
         ):
             response = self.client.post(
                 "/api/upload",
                 files={"file": ("leaf.jpg", self.image_bytes, "image/jpeg")},
+                headers=self.session_headers,
             )
 
         self.assertEqual(response.status_code, 200)
@@ -109,6 +113,7 @@ class PlantApiTests(unittest.TestCase):
         self.assertEqual(body["prediction_id"], 17)
         self.assertFalse(body["is_uncertain"])
         save_prediction.assert_called_once()
+        create_notification.assert_called_once_with(9, 17)
         self.assertEqual(save_prediction.call_args.kwargs["crop_name"], "Apple")
         self.assertIsNone(save_prediction.call_args.kwargs["disease_id"])
         self.assertRegex(
@@ -116,6 +121,33 @@ class PlantApiTests(unittest.TestCase):
             r"^/api/history/images/[0-9a-f]{32}\.jpg$",
         )
         self.assertTrue(all(not path.exists() for path in seen_temp_paths))
+
+    def test_prediction_without_browser_storage_still_runs_without_shared_history(self):
+        prediction = {
+            "disease": "Apple___Apple_scab", "crop": "Apple", "condition": "Apple scab",
+            "is_healthy": False, "confidence": 76.2, "status": "Uncalibrated model score",
+            "top_predictions": [],
+        }
+        with (
+            patch("routes.plant.predict_disease", return_value=prediction),
+            patch("routes.plant.get_disease_details_by_prediction", return_value=None),
+            patch("routes.plant.save_prediction") as save_prediction,
+        ):
+            response = self.client.post("/api/upload", files={"file": ("leaf.jpg", self.image_bytes, "image/jpeg")})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["history_saved"])
+        self.assertIn("anonymous history storage", response.json()["history_warning"])
+        save_prediction.assert_not_called()
+
+    def test_upload_rejects_malformed_anonymous_identity_before_inference(self):
+        with patch("routes.plant.predict_disease") as predict:
+            response = self.client.post(
+                "/api/upload",
+                files={"file": ("leaf.jpg", self.image_bytes, "image/jpeg")},
+                headers={"X-Anonymous-User-ID": "not-a-uuid"},
+            )
+        self.assertEqual(response.status_code, 400)
+        predict.assert_not_called()
 
     def test_separate_real_uploads_are_inferred_from_their_own_image_bytes(self):
         image_paths = (
@@ -128,11 +160,14 @@ class PlantApiTests(unittest.TestCase):
         with (
             patch("routes.plant.get_disease_details_by_prediction", return_value=None),
             patch("routes.plant.save_prediction", return_value=1),
+            patch("routes.plant.ensure_anonymous_user", return_value=9),
+            patch("routes.plant.create_prediction_notification", return_value=True),
         ):
             responses = [
                 self.client.post(
                     "/api/upload",
                     files={"file": (path.name, contents, "application/octet-stream")},
+                    headers=self.session_headers,
                 )
                 for path, contents in zip(image_paths, image_bytes)
             ]
@@ -190,27 +225,91 @@ class PlantApiTests(unittest.TestCase):
             patch("routes.plant.predict_disease", return_value=prediction),
             patch("routes.plant.get_disease_details_by_prediction", return_value=None),
             patch("routes.plant.save_prediction", side_effect=RuntimeError("database write failed")),
+            patch("routes.plant.ensure_anonymous_user", return_value=9),
+            patch("routes.plant.create_prediction_notification") as create_notification,
         ):
             response = self.client.post(
                 "/api/upload",
                 files={"file": ("leaf.jpg", self.image_bytes, "image/jpeg")},
+                headers=self.session_headers,
             )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.json()["history_saved"])
         self.assertIsNone(response.json()["prediction_id"])
         self.assertTrue(response.json()["history_warning"])
+        create_notification.assert_not_called()
 
     def test_empty_history_response(self):
-        with patch("routes.plant.get_prediction_history", return_value=[]):
-            response = self.client.get("/api/history")
+        with (
+            patch("routes.plant.find_anonymous_user", return_value=9),
+            patch("routes.plant.get_prediction_history", return_value=[]) as get_history,
+        ):
+            response = self.client.get("/api/history", headers=self.session_headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"count": 0, "history": []})
+        get_history.assert_called_once_with(user_id=9, limit=20)
+
+    def test_history_requires_anonymous_owner_and_rejects_invalid_id(self):
+        self.assertEqual(self.client.get("/api/history").status_code, 428)
+        response = self.client.get("/api/history", headers={"X-Anonymous-User-ID": "predictable"})
+        self.assertEqual(response.status_code, 400)
 
     def test_empty_notifications_stay_empty(self):
-        with patch("routes.plant.get_notification_records", return_value=[]):
-            response = self.client.get("/api/notifications")
+        with (
+            patch("routes.plant.find_anonymous_user", return_value=9),
+            patch("routes.plant.get_notification_records", return_value=[]) as get_notifications,
+        ):
+            response = self.client.get("/api/notifications", headers=self.session_headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"count": 0, "notifications": []})
+        get_notifications.assert_called_once_with(9, "en")
+
+    def test_notification_copy_uses_selected_language(self):
+        with (
+            patch("routes.plant.find_anonymous_user", return_value=9),
+            patch("routes.plant.get_notification_records", return_value=[]) as get_notifications,
+        ):
+            response = self.client.get("/api/notifications?language=ta", headers=self.session_headers)
+        self.assertEqual(response.status_code, 200)
+        get_notifications.assert_called_once_with(9, "ta")
+
+    def test_history_delete_is_owner_scoped(self):
+        with (
+            patch("routes.plant.find_anonymous_user", return_value=9),
+            patch("routes.plant.delete_prediction_history", return_value=(False, None)) as delete_record,
+        ):
+            response = self.client.delete("/api/history/123", headers=self.session_headers)
+        self.assertEqual(response.status_code, 404)
+        delete_record.assert_called_once_with(123, 9)
+
+    def test_notification_read_actions_are_owner_scoped(self):
+        with (
+            patch("routes.plant.find_anonymous_user", return_value=9),
+            patch("routes.plant.mark_notification_read", return_value=True) as mark_one,
+            patch("routes.plant.mark_all_notifications_read", return_value=2) as mark_all,
+            patch("routes.plant.clear_notifications", return_value=3) as clear_all,
+        ):
+            one = self.client.patch("/api/notifications/12/read", headers=self.session_headers)
+            all_read = self.client.post("/api/notifications/read-all", headers=self.session_headers)
+            cleared = self.client.delete("/api/notifications", headers=self.session_headers)
+        self.assertEqual(one.status_code, 200)
+        self.assertEqual(all_read.json()["updated"], 2)
+        self.assertEqual(cleared.json()["deleted"], 3)
+        mark_one.assert_called_once_with(12, 9)
+        mark_all.assert_called_once_with(9)
+        clear_all.assert_called_once_with(9)
+
+    def test_history_image_requires_an_owned_record(self):
+        with (
+            patch("routes.plant.find_anonymous_user", return_value=9),
+            patch("routes.plant.user_owns_history_image", return_value=False) as owns_image,
+        ):
+            response = self.client.get(
+                "/api/history/images/0123456789abcdef0123456789abcdef.jpg",
+                params={"anonymous_id": self.session_headers["X-Anonymous-User-ID"]},
+            )
+        self.assertEqual(response.status_code, 404)
+        owns_image.assert_called_once_with("/api/history/images/0123456789abcdef0123456789abcdef.jpg", 9)
 
 
 class PredictionPersistenceTests(unittest.TestCase):
@@ -306,17 +405,19 @@ class ApplicationRateVerificationTests(unittest.TestCase):
         connection = Mock()
         cursor = Mock()
         connection.cursor.return_value = cursor
-        cursor.fetchone.return_value = (42, "Apple Scab", "Apple", "Description")
+        cursor.fetchone.return_value = (42, "Apple Scab", "Apple", "Description", None, False)
         cursor.fetchall.side_effect = [
             [],
             [],
             [],
             [
                 (1, "Scab treatment", "chemical", "description", "instructions", "precautions",
-                 10, "spray", "g/acre", 200, "per acre", "Source: https://example.org/label"),
+                 10, "spray", "g/acre", 200, "per acre", "Source: https://example.org/label",
+                 "https://agritech.tnau.ac.in/apple/scab", True),
                 (2, "Verified treatment", "chemical", "description", "instructions", "precautions",
                  11, "spray", "g/acre", 150, "per acre",
-                 "Product/formulation: Product 50% WP; [verified]; Source: https://agritech.tnau.ac.in/label"),
+                 "Product/formulation: Product 50% WP; [verified]; Source: https://agritech.tnau.ac.in/label",
+                 "https://agritech.tnau.ac.in/apple/scab", True),
             ],
         ]
 
@@ -412,13 +513,57 @@ class ApplicationRateVerificationTests(unittest.TestCase):
                 False,
                 None,
             ),
-            (6, 1, 12, "Saved alert", "Review this saved prediction.", "diagnosis", None, False, None),
+            (6, 1, 12, "Prediction complete", "Review this saved prediction.", "prediction_complete", None, False, None),
         ]
 
         with patch.object(database_service, "get_connection", return_value=connection):
-            notifications = database_service.get_notifications()
+            notifications = database_service.get_notifications(user_id=1)
 
         self.assertEqual([item["id"] for item in notifications], [6])
+        self.assertIn("WHERE n.user_id = %s", cursor.execute.call_args.args[0])
+        self.assertEqual(cursor.execute.call_args.args[1], (1,))
+
+    def test_anonymous_user_stores_only_a_one_way_session_hash(self):
+        connection = Mock()
+        cursor = Mock()
+        connection.cursor.return_value = cursor
+        cursor.fetchone.return_value = (23,)
+        session_id = "93f2b4dd-1f62-4a9e-85c1-1b92046d4ae2"
+
+        with patch.object(database_service, "get_connection", return_value=connection):
+            user_id = database_service.ensure_anonymous_user(session_id)
+
+        self.assertEqual(user_id, 23)
+        query, params = cursor.execute.call_args.args
+        self.assertIn("ON CONFLICT (anonymous_key)", query)
+        self.assertNotIn(session_id, params[0])
+        self.assertEqual(len(params[0]), 64)
+
+    def test_prediction_history_query_is_scoped_to_owner(self):
+        connection = Mock()
+        cursor = Mock()
+        connection.cursor.return_value = cursor
+        cursor.fetchall.return_value = []
+        with patch.object(database_service, "get_connection", return_value=connection):
+            self.assertEqual(database_service.get_prediction_history(user_id=31, limit=100), [])
+        query, params = cursor.execute.call_args.args
+        self.assertIn("WHERE p.user_id = %s", query)
+        self.assertEqual(params, (31, 100))
+
+    def test_notification_mutations_include_owner_id(self):
+        connection = Mock()
+        cursor = Mock()
+        connection.cursor.return_value = cursor
+        cursor.fetchone.return_value = (8,)
+        cursor.rowcount = 2
+        with patch.object(database_service, "get_connection", return_value=connection):
+            self.assertTrue(database_service.mark_notification_read(8, 31))
+            read_query, read_params = cursor.execute.call_args.args
+            self.assertIn("WHERE id = %s AND user_id = %s", read_query)
+            self.assertEqual(read_params, (8, 31))
+            self.assertEqual(database_service.mark_all_notifications_read(31), 2)
+            self.assertIn("WHERE user_id = %s", cursor.execute.call_args.args[0])
+            self.assertEqual(cursor.execute.call_args.args[1], (31,))
 
 
 if __name__ == "__main__":

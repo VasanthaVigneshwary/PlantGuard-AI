@@ -118,7 +118,9 @@ def get_diseases():
                 "id": disease[0],
                 "name": disease[1],
                 "crop_name": disease[2],
-                "description": disease[3]
+                "description": disease[3],
+                "source_url": disease[4],
+                "verified": disease[5],
             }
             for disease in diseases
         ]
@@ -150,6 +152,9 @@ def get_disease(disease_id: int):
                 "description": row[3],
                 "instructions": row[4],
                 "precautions": row[5],
+                "source_url": row[12] if len(row) > 12 else None,
+                "verified": bool(row[13]) if len(row) > 13 else False,
+                "disease_id": disease[0],
                 "application_rates": []
             }
 
@@ -175,15 +180,21 @@ def get_disease(disease_id: int):
 
     return {
         "id": disease[0],
+        "disease_id": disease[0],
         "name": disease[1],
         "crop_name": disease[2],
         "description": disease[3],
+        "source_url": disease[4] if len(disease) > 4 else None,
+        "verified": bool(disease[5]) if len(disease) > 5 else False,
 
         "symptoms": [
             {
                 "id": symptom[0],
                 "name": symptom[1],
-                "description": symptom[2]
+                "description": symptom[2],
+                "source_url": symptom[3] if len(symptom) > 3 else None,
+                "verified": bool(symptom[4]) if len(symptom) > 4 else False,
+                "disease_id": disease[0],
             }
             for symptom in disease_data["symptoms"]
         ],
@@ -192,7 +203,10 @@ def get_disease(disease_id: int):
             {
                 "id": cause[0],
                 "name": cause[1],
-                "description": cause[2]
+                "description": cause[2],
+                "source_url": cause[3] if len(cause) > 3 else None,
+                "verified": bool(cause[4]) if len(cause) > 4 else False,
+                "disease_id": disease[0],
             }
             for cause in disease_data["causes"]
         ],
@@ -201,7 +215,10 @@ def get_disease(disease_id: int):
             {
                 "id": item[0],
                 "title": item[1],
-                "description": item[2]
+                "description": item[2],
+                "source_url": item[3] if len(item) > 3 else None,
+                "verified": bool(item[4]) if len(item) > 4 else False,
+                "disease_id": disease[0],
             }
             for item in disease_data["prevention"]
         ],

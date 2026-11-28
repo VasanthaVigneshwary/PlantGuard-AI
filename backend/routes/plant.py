@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException, Form
+from fastapi import APIRouter, UploadFile, File, HTTPException, Form, Header, Query, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -7,6 +7,8 @@ import re
 import io
 import tempfile
 import uuid
+from datetime import datetime, timezone
+from uuid import UUID
 from pathlib import Path
 from PIL import Image, ImageOps, ImageStat
 from ml.predict import ImageQualityError, predict_disease
@@ -15,14 +17,38 @@ from services.database_service import (
     get_disease_details,
     get_disease_by_name,
     get_notifications as get_notification_records,
+    mark_notification_read,
+    mark_all_notifications_read,
+    clear_notifications,
     save_prediction,
     get_prediction_history,
+    delete_prediction_history,
+    ensure_anonymous_user,
+    find_anonymous_user,
+    user_owns_history_image,
     get_verified_application_rate_metadata,
+    create_prediction_notification,
 )
 
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+def resolve_anonymous_user_id(value: str | None, create: bool = False) -> int | None:
+    if value is None:
+        raise HTTPException(status_code=428, detail="Anonymous session ID is required for personal data.")
+    try:
+        parsed = UUID(value)
+    except (ValueError, AttributeError):
+        raise HTTPException(status_code=400, detail="Anonymous session ID must be a valid UUID.")
+    if parsed.version != 4 or str(parsed) != value.lower():
+        raise HTTPException(status_code=400, detail="Anonymous session ID must be a canonical UUID v4.")
+    try:
+        return ensure_anonymous_user(str(parsed)) if create else find_anonymous_user(str(parsed))
+    except Exception as exc:
+        logger.exception("Anonymous session could not be initialized")
+        raise HTTPException(status_code=503, detail="Anonymous session storage is unavailable.") from exc
 
 
 class ChatRequest(BaseModel):
@@ -55,6 +81,9 @@ TAMIL_TEXT_MAP = {
     "Low confidence result. Manual verification is strongly recommended.": "குறைந்த நம்பகத்தன்மை கொண்ட முடிவு. கைமுறையாக சரிபார்ப்பது மிகவும் பரிந்துரைக்கப்படுகிறது.",
     "Moderate confidence result. Consider verifying the symptoms.": "மிதமான நம்பகத்தன்மை கொண்ட முடிவு. அறிகுறிகளைச் சரிபார்க்க பரிந்துரைக்கப்படுகிறது.",
     "High confidence result.": "அதிக நம்பகத்தன்மை கொண்ட முடிவு.",
+    "Multiple potential leaf conditions detected. Please re-take a closer, single-leaf photo under direct natural lighting.": "இலையில் பல சாத்தியமான நிலைகள் கண்டறியப்பட்டுள்ளன. இயற்கை வெளிச்சத்தில், ஒரு இலையை நெருக்கமாகப் படம் எடுத்து மீண்டும் முயற்சிக்கவும்.",
+    "Uncertain / unsupported crop or unclear image. Unable to establish a confident diagnosis.": "உறுதியற்ற அல்லது ஆதரிக்கப்படாத பயிர் அல்லது தெளிவற்ற படம். நம்பகமான நோய் கண்டறிதலை வழங்க முடியவில்லை.",
+    "This crop is represented by one model class. The result only indicates similarity to that trained class and cannot rule out other diseases or a healthy condition.": "இந்தப் பயிருக்கு மாதிரியில் ஒரே வகுப்பு மட்டுமே உள்ளது. முடிவு அந்தப் பயிற்சி வகுப்புடன் உள்ள ஒற்றுமையை மட்டுமே குறிக்கிறது; மற்ற நோய்களையோ ஆரோக்கிய நிலையையோ நிராகரிக்காது.",
     "Late blight can spread quickly under cool and humid conditions. Early observation and proper plant care can help reduce further spread.": "குளிர்ச்சியான மற்றும் அதிக ஈரப்பதம் கொண்ட சூழ்நிலைகளில் லேட் ப்ளைட் நோய் வேகமாகப் பரவக்கூடும். ஆரம்பத்திலேயே கவனித்து, சரியான தாவர பராமரிப்பை மேற்கொள்வது நோய் மேலும் பரவுவதை குறைக்க உதவும்.",
     "Early blight can cause dark spots on leaves and may reduce plant growth if the condition progresses.": "ஆரம்பகால ப்ளைட் நோய் இலைகளில் கருமையான புள்ளிகளை உருவாக்கி, நிலைமை முன்னேறும்போது தாவர வளர்ச்சியைக் குறைக்கலாம்.",
     "Powdery mildew commonly appears as a white powder-like coating on leaves and can affect plant growth.": "பவுடரி மில்டெவ் பொதுவாக இலைகளில் வெள்ளை தூள் போன்ற பூச்சாகத் தோன்றி, தாவர வளர்ச்சியை பாதிக்கலாம்.",
@@ -239,6 +268,7 @@ def localize_disease_payload(payload, language):
     localized["message"] = localize_text_for_language(payload.get("message"), language)
     localized["status"] = localize_text_for_language(payload.get("status"), language)
     localized["uncertainty_warning"] = localize_text_for_language(payload.get("uncertainty_warning"), language)
+    localized["single_class_disclaimer"] = localize_text_for_language(payload.get("single_class_disclaimer"), language)
     localized["history_warning"] = localize_text_for_language(payload.get("history_warning"), language)
 
     for prediction in localized.get("top_predictions", []):
@@ -297,8 +327,12 @@ def test_plant_api():
 
 
 @router.get("/notifications")
-def get_notifications_endpoint():
-    notifications = get_notification_records()
+def get_notifications_endpoint(response: Response, language: str = Query("en"), anonymous_user_id: str | None = Header(None, alias="X-Anonymous-User-ID")):
+    response.headers["Cache-Control"] = "private, no-store"
+    user_id = resolve_anonymous_user_id(anonymous_user_id)
+    if user_id is None:
+        return {"count": 0, "notifications": []}
+    notifications = get_notification_records(user_id, normalize_language(language))
 
     return {
         "count": len(notifications),
@@ -306,10 +340,40 @@ def get_notifications_endpoint():
     }
 
 
+@router.patch("/notifications/{notification_id}/read")
+def mark_notification_read_endpoint(notification_id: int, anonymous_user_id: str | None = Header(None, alias="X-Anonymous-User-ID")):
+    user_id = resolve_anonymous_user_id(anonymous_user_id)
+    if user_id is None:
+        raise HTTPException(status_code=404, detail="Notification not found.")
+    if not mark_notification_read(notification_id, user_id):
+        raise HTTPException(status_code=404, detail="Notification not found.")
+    return {"success": True, "id": notification_id, "is_read": True}
+
+
+@router.post("/notifications/read-all")
+def mark_all_notifications_read_endpoint(anonymous_user_id: str | None = Header(None, alias="X-Anonymous-User-ID")):
+    user_id = resolve_anonymous_user_id(anonymous_user_id)
+    if user_id is None:
+        return {"success": True, "updated": 0}
+    return {"success": True, "updated": mark_all_notifications_read(user_id)}
+
+
+@router.delete("/notifications")
+def clear_notifications_endpoint(anonymous_user_id: str | None = Header(None, alias="X-Anonymous-User-ID")):
+    user_id = resolve_anonymous_user_id(anonymous_user_id)
+    if user_id is None:
+        return {"success": True, "deleted": 0}
+    return {"success": True, "deleted": clear_notifications(user_id)}
+
+
 @router.get("/history")
-def get_history_endpoint(limit: int = 20):
-    """Retrieve recent plant diagnosis history from PostgreSQL."""
-    history = get_prediction_history(limit=limit)
+def get_history_endpoint(response: Response, limit: int = 20, anonymous_user_id: str | None = Header(None, alias="X-Anonymous-User-ID")):
+    """Retrieve recent plant diagnosis history for the requesting visitor."""
+    response.headers["Cache-Control"] = "private, no-store"
+    user_id = resolve_anonymous_user_id(anonymous_user_id)
+    if user_id is None:
+        return {"count": 0, "history": []}
+    history = get_prediction_history(user_id=user_id, limit=max(1, min(limit, 100)))
 
     return {
         "count": len(history),
@@ -317,12 +381,35 @@ def get_history_endpoint(limit: int = 20):
     }
 
 
+@router.delete("/history/{prediction_id}")
+def delete_history_endpoint(prediction_id: int, anonymous_user_id: str | None = Header(None, alias="X-Anonymous-User-ID")):
+    user_id = resolve_anonymous_user_id(anonymous_user_id)
+    if user_id is None:
+        raise HTTPException(status_code=404, detail="Prediction record not found.")
+    deleted, image_url = delete_prediction_history(prediction_id, user_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Prediction record not found.")
+    match = re.fullmatch(r"/api/history/images/([0-9a-f]{32}\.(?:jpg|png|webp))", image_url)
+    if match:
+        image_path = Path(__file__).resolve().parents[1] / "uploads" / match.group(1)
+        try:
+            image_path.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("Deleted prediction %s but could not remove its image file", prediction_id)
+    return {"success": True, "id": prediction_id}
+
+
 @router.get("/history/images/{filename}")
-def get_history_image(filename: str):
+def get_history_image(filename: str, anonymous_id: str = Query(...)):
     """Serve an image saved with a prediction history record."""
     if not re.fullmatch(r"[0-9a-f]{32}\.(jpg|png|webp)", filename):
         raise HTTPException(status_code=404, detail="Image not found")
 
+    user_id = resolve_anonymous_user_id(anonymous_id)
+    if user_id is None:
+        raise HTTPException(status_code=404, detail="Image not found")
+    if not user_owns_history_image(f"/api/history/images/{filename}", user_id):
+        raise HTTPException(status_code=404, detail="Image not found")
     image_path = Path(__file__).resolve().parents[1] / "uploads" / filename
     if not image_path.is_file():
         raise HTTPException(status_code=404, detail="Image not found")
@@ -332,7 +419,7 @@ def get_history_image(filename: str):
         ".png": "image/png",
         ".webp": "image/webp",
     }
-    return FileResponse(image_path, media_type=media_types[image_path.suffix])
+    return FileResponse(image_path, media_type=media_types[image_path.suffix], headers={"Cache-Control": "private, no-store"})
 
 
 # --------------------------------------------------
@@ -343,7 +430,16 @@ def get_history_image(filename: str):
 async def upload_plant_image(
     file: UploadFile = File(...),
     language: str | None = Form("en"),
+    anonymous_user_id: str | None = Header(None, alias="X-Anonymous-User-ID"),
 ):
+    user_id = None
+    if anonymous_user_id is not None:
+        try:
+            user_id = resolve_anonymous_user_id(anonymous_user_id, create=True)
+        except HTTPException as exc:
+            if exc.status_code != 503:
+                raise
+            logger.warning("Prediction will continue without history because anonymous storage is unavailable")
     # Read at most the limit plus one byte so a large request is not loaded whole.
     max_upload_bytes = 10 * 1024 * 1024
     contents = await file.read(max_upload_bytes + 1)
@@ -460,6 +556,9 @@ async def upload_plant_image(
                     "description": row[3],
                     "instructions": row[4],
                     "precautions": row[5],
+                    "source_url": row[12] if len(row) > 12 else None,
+                    "verified": bool(row[13]) if len(row) > 13 else False,
+                    "disease_id": disease_id,
                     "application_rates": []
                 }
 
@@ -485,15 +584,15 @@ async def upload_plant_image(
                 })
 
         symptoms_list = [
-            {"id": s[0], "name": s[1], "description": s[2]}
+            {"id": s[0], "name": s[1], "description": s[2], "source_url": s[3] if len(s) > 3 else None, "verified": bool(s[4]) if len(s) > 4 else False, "disease_id": disease_id}
             for s in disease_data["symptoms"]
         ]
         causes_list = [
-            {"id": c[0], "name": c[1], "description": c[2]}
+            {"id": c[0], "name": c[1], "description": c[2], "source_url": c[3] if len(c) > 3 else None, "verified": bool(c[4]) if len(c) > 4 else False, "disease_id": disease_id}
             for c in disease_data["causes"]
         ]
         prevention_list = [
-            {"id": p[0], "title": p[1], "description": p[2]}
+            {"id": p[0], "title": p[1], "description": p[2], "source_url": p[3] if len(p) > 3 else None, "verified": bool(p[4]) if len(p) > 4 else False, "disease_id": disease_id}
             for p in disease_data["prevention"]
         ]
     else:
@@ -507,11 +606,22 @@ async def upload_plant_image(
         causes_list = []
         prevention_list = []
 
+    diagnosis_accepted = bool(result.get("diagnosis_accepted", not result.get("is_uncertain", False)))
+    if not diagnosis_accepted:
+        # Candidate labels remain available for recapture guidance, while any
+        # disease-specific advice is withheld until the prediction clears its gate.
+        description = None
+        treatments = {}
+        symptoms_list = []
+        causes_list = []
+        prevention_list = []
+
     # Save a permanent copy for the prediction history image endpoint.
     extension_map = {"JPEG": ".jpg", "JPG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
     saved_image_url = None
+    saved_image_path = None
     saved_extension = extension_map.get(img_format)
-    if saved_extension:
+    if saved_extension and user_id is not None:
         saved_filename = f"{uuid.uuid4().hex}{saved_extension}"
         saved_image_path = upload_folder / saved_filename
         try:
@@ -523,24 +633,63 @@ async def upload_plant_image(
     # 5. Persist prediction history to PostgreSQL
     prediction_id = None
     history_warning = None
-    try:
-        prediction_id = save_prediction(
-            crop_id=None,
-            crop_name=crop_name,
-            disease_id=disease_id,
-            confidence=result["confidence"],
-            image_url=saved_image_url,
-            model_version="efficientnet_v2_s"
-        )
-    except Exception:
-        logger.exception("Prediction history could not be saved")
-        history_warning = "The image was analyzed, but prediction history could not be saved."
+    if user_id is None:
+        history_warning = "The image was analyzed, but anonymous history storage is unavailable; history was not saved."
+    else:
+        try:
+            prediction_id = save_prediction(
+                crop_id=None,
+                crop_name=crop_name,
+                disease_id=disease_id,
+                confidence=result["confidence"],
+                image_url=saved_image_url,
+                model_version="efficientnet_v2_s",
+                user_id=user_id,
+            )
+        except Exception:
+            logger.exception("Prediction history could not be saved")
+            history_warning = "The image was analyzed, but prediction history could not be saved."
+            if saved_image_path is not None:
+                try:
+                    saved_image_path.unlink(missing_ok=True)
+                except OSError:
+                    logger.warning("Could not remove an image whose history row failed to save")
+
+    if prediction_id is not None and user_id is not None:
+        try:
+            create_prediction_notification(user_id, prediction_id)
+        except Exception:
+            logger.exception("Prediction was saved but its completion notification could not be recorded")
 
     normalized_language = normalize_language(language)
     response = {
         "message": "Plant image analyzed successfully 🌱",
         "filename": re.split(r"[/\\]", file.filename or "")[-1],
         "prediction": result["disease"],
+        "class_id": result.get("class_id"),
+        "canonical_key": result.get("canonical_key"),
+        "pipeline_version": "2.4.0",
+        "model_signature": "efficientnet_v2_s_best.onnx",
+        "inference_timestamp_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "prediction_metadata": {
+            "predicted_class_id": result.get("class_id"),
+            "canonical_key": result.get("canonical_key"),
+            "crop_name": crop_name,
+            "disease_name": disease_name,
+            "is_healthy": result.get("is_healthy", False),
+            "is_single_class_crop": result.get("is_single_class_crop", False),
+        },
+        "confidence_analysis": {
+            "confidence_score": float(result["confidence"]) / 100.0,
+            "confidence_tier": result.get("confidence_tier"),
+            "top1_top2_margin": result.get("confidence_margin"),
+            "ood_flag": result.get("ood_flag", False),
+            "ood_detection_method": result.get("ood_detection_method"),
+        },
+        "handshake_metadata": {
+            "input_spatial_dimensions": [224, 224],
+            "execution_device": "CPU_ONNX_RUNTIME",
+        },
         "confidence": result["confidence"],
         "score": result["confidence"],
         "score_type": "uncalibrated_model_score",
@@ -548,17 +697,29 @@ async def upload_plant_image(
         "status": result["status"],
         "uncertainty_warning": result.get("uncertainty_warning"),
         "is_healthy": result.get("is_healthy", False),
+        "is_single_class_crop": result.get("is_single_class_crop", False),
+        "single_class_disclaimer": result.get("single_class_disclaimer"),
+        "confidence_tier": result.get("confidence_tier"),
+        "confidence_margin": result.get("confidence_margin"),
+        "diagnosis_action": result.get("diagnosis_action"),
+        "diagnosis_accepted": diagnosis_accepted,
+        "diagnosis_suppressed": result.get("diagnosis_suppressed", not diagnosis_accepted),
+        "ood_flag": result.get("ood_flag", False),
         "is_uncertain": result.get("is_uncertain", False),
         "uncertain": result.get("uncertain", result.get("is_uncertain", False)),
         "prediction_id": prediction_id,
         "history_saved": prediction_id is not None,
         "history_warning": history_warning,
         "top_predictions": result.get("top_predictions", []),
+        "top_k_candidates": result.get("top_predictions", []),
         "disease": {
             "id": disease_id,
             "name": disease_name,
             "crop_name": crop_name,
-            "description": description
+            "description": description,
+            "source_url": disease_data["disease"][4] if disease_data and len(disease_data["disease"]) > 4 else None,
+            "verified": bool(disease_data["disease"][5]) if disease_data and len(disease_data["disease"]) > 5 else False,
+            "disease_id": disease_id,
         },
         "symptoms": symptoms_list,
         "causes": causes_list,
