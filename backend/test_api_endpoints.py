@@ -443,6 +443,50 @@ class PlantApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         delete_record.assert_called_once_with(123, 9)
 
+    def test_history_delete_returns_deleted_id_for_owner(self):
+        with (
+            patch("routes.plant.find_anonymous_user", return_value=9),
+            patch("routes.plant.delete_prediction_history", return_value=(True, None)) as delete_record,
+        ):
+            response = self.client.delete("/api/history/123", headers=self.session_headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"success": True, "id": 123})
+        delete_record.assert_called_once_with(123, 9)
+
+    def test_history_delete_without_anonymous_session_is_not_performed(self):
+        with (
+            patch("routes.plant.find_anonymous_user", return_value=None),
+            patch("routes.plant.delete_prediction_history") as delete_record,
+        ):
+            response = self.client.delete("/api/history/123")
+        self.assertEqual(response.status_code, 428)
+        delete_record.assert_not_called()
+
+    def test_history_delete_database_query_is_scoped_to_record_and_owner(self):
+        cursor = Mock()
+        cursor.fetchone.return_value = ("/api/history/images/0123456789abcdef0123456789abcdef.jpg",)
+        connection = Mock()
+        connection.cursor.return_value = cursor
+        with patch.object(database_service, "get_connection", return_value=connection):
+            deleted, image_url = database_service.delete_prediction_history(123, 9)
+        self.assertTrue(deleted)
+        self.assertEqual(image_url, cursor.fetchone.return_value[0])
+        sql, parameters = cursor.execute.call_args.args
+        self.assertIn("WHERE id = %s AND user_id = %s", sql)
+        self.assertEqual(parameters, (123, 9))
+        connection.commit.assert_called_once_with()
+
+    def test_history_delete_database_miss_reports_no_deletion(self):
+        cursor = Mock()
+        cursor.fetchone.return_value = None
+        connection = Mock()
+        connection.cursor.return_value = cursor
+        with patch.object(database_service, "get_connection", return_value=connection):
+            deleted, image_url = database_service.delete_prediction_history(123, 9)
+        self.assertFalse(deleted)
+        self.assertIsNone(image_url)
+        connection.commit.assert_called_once_with()
+
     def test_notification_read_actions_are_owner_scoped(self):
         with (
             patch("routes.plant.find_anonymous_user", return_value=9),
