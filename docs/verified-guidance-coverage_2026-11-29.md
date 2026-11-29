@@ -2,9 +2,9 @@
 
 ## Scope and evidence
 
-This is a read-only coverage snapshot after applying additive maize common rust
-and potato early/late blight migrations, including one formulation-specific
-potato late blight label-rate migration, to the local `plant_guard_ai` database.
+This is a read-only coverage snapshot after applying additive maize common rust,
+potato early/late blight, and tomato bacterial spot migrations, including one
+formulation-specific potato late blight label-rate migration, to the local `plant_guard_ai` database.
 The guidance migrations were applied repeatedly to check idempotence. The
 disease API and chatbot returned source-backed content for the affected records.
 
@@ -64,6 +64,18 @@ page timed out on direct open during this verification; claims were checked
 against the indexed TNAU result. Recheck the page directly before independent
 expert review.
 
+The tomato bacterial spot entry uses TNAU's [Tomato: Bacterial Leaf Spot page
+(Xanthomonas axonopodis pv. vesicatoria)](https://agritech.tnau.ac.in/crop_protection/tomato_diseases_11.html).
+Indexed page content accessed on 2026-11-29 supports leaf and green-fruit
+symptoms, the causal bacterium, infected seed/debris and rain-splash spread,
+and disease-free seed management. The page's antibiotic spray suggestion was
+excluded because a current product label, resistance guidance, and local
+registration were not verified. The entry adds one description, three
+symptoms, two cause/spread facts, one prevention measure, and one non-chemical
+management record. The source page timed out on direct open during this
+verification; claims were checked against the indexed TNAU result and should
+be rechecked directly before independent expert review.
+
 ## Current database audit
 
 `backend/audit_knowledge_base.py` ran read-only and reported:
@@ -74,9 +86,9 @@ expert review.
 - 31 application-rate rows exist; 27 fail the provenance audit. The four
   remaining rows are three source-backed biological records and one exact
   formulation-specific chemical rate sourced from the PPQS primary label.
-- Source-backed disease guidance has been added for seven labels so far: Tomato
-  Early Blight, Tomato Late Blight, Tomato Leaf Mold, Tomato Septoria Leaf
-  Spot, Corn Common Rust, Potato Early Blight, and Potato Late Blight.
+- Source-backed disease guidance has been added for eight labels so far: Tomato
+  Bacterial Spot, Tomato Early Blight, Tomato Late Blight, Tomato Leaf Mold,
+  Tomato Septoria Leaf Spot, Corn Common Rust, Potato Early Blight, and Potato Late Blight.
   Unverified entries for other labels remain withheld by the application.
 
 The chat API returns claim-specific source citations and calculates supported

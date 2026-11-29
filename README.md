@@ -49,6 +49,7 @@ The 38 classes cover Apple, Blueberry, Cherry, Corn (maize), Grape, Orange, Peac
      "20261129_potato_early_blight_tnau_guidance.sql",
      "20261129_potato_late_blight_tnau_guidance.sql",
      "20261129_potato_late_blight_ppqs_label_rate.sql",
+     "20261129_tomato_bacterial_spot_tnau_guidance.sql",
      "20261129_tomato_early_blight_tnau_guidance.sql",
      "20261129_tomato_late_blight_tnau_guidance.sql",
      "20261129_tomato_leaf_mold_uconn_guidance.sql",
@@ -68,7 +69,7 @@ The 38 classes cover Apple, Blueberry, Cherry, Corn (maize), Grape, Orange, Peac
    .\.venv\Scripts\python.exe -m uvicorn main:app --app-dir backend --reload
    ```
 
-The local database was audited on November 29, 2026: all 38 model classes have unique mappings and detail rows, source-backed disease guidance covers 7/38 labels, and 27 of 31 rate records fail provenance verification. To initialize a **new, empty database**, review `database/schema.sql` first: it is a PostgreSQL dump, not a migration, and drops/recreates constraints. The seed script updates existing knowledge records; use it only for initial empty-database setup, not as a routine deployment step.
+The local database was audited on November 29, 2026: all 38 model classes have unique mappings and detail rows, source-backed disease guidance covers 8/38 labels, and 27 of 31 rate records fail provenance verification. To initialize a **new, empty database**, review `database/schema.sql` first: it is a PostgreSQL dump, not a migration, and drops/recreates constraints. The seed script updates existing knowledge records; use it only for initial empty-database setup, not as a routine deployment step.
 
 ### Frontend
 
@@ -116,7 +117,7 @@ The model smoke checks use two available images to verify loading, input/output 
 - Image upload validates file content, limits uploads to 10 MB, rejects very large pixel dimensions, uses a generated temporary file, and removes that file after inference.
 - The API retrieves disease details from PostgreSQL. When a class has no matching record, the response contains no invented disease guidance.
 - New prediction history is scoped to a random browser UUID v4; PostgreSQL stores only its SHA-256 key. Records and saved images are returned or deleted only for that owner. Existing pre-migration rows are preserved and are not exposed to new anonymous visitors. Clearing browser storage or changing devices can make anonymous history inaccessible; no recovery mechanism is provided.
-- The local database has complete class-key coverage, but source-backed disease guidance currently covers only 7 of the 38 labels. Other seed facts remain unavailable as verified advice until they are reviewed and sourced.
+- The local database has complete class-key coverage, but source-backed disease guidance currently covers only 8 of the 38 labels. Other seed facts remain unavailable as verified advice until they are reviewed and sourced.
 - The current database contains 31 application-rate rows; 27 fail the provenance audit. Three verified records are biological guidance and one is a chemical rate for the exact Metalaxyl-M 4% + Mancozeb 64% WP formulation and potato late blight, sourced from its PPQS-hosted primary label. Do not generalize that rate to other formulations or crops. The calculator accepts supported gram, kilogram, milliliter, and liter rates per acre or hectare and converts acres/hectares; it calculates only an exact-disease rate with complete source metadata and explicit formulation. No rate is inferred when verification is missing.
 - English and Tamil interface strings are available. Agricultural database entries are shown in Tamil only where a translation exists; untranslated technical material remains in its source language.
 - The single-page interface includes responsive navigation, a locally persisted light/dark theme, a keyboard-operable FAQ, crop/disease directory, and a camera capture input that requests the rear camera where supported by mobile browsers. Theme and language preferences persist in browser storage when available.
