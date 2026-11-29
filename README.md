@@ -30,17 +30,37 @@ The 38 classes cover Apple, Blueberry, Cherry, Corn (maize), Grape, Orange, Peac
    .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
    ```
 
-4. Apply the additive anonymous-history migration after setting up the database. It adds a nullable SHA-256 identity key and a unique index; it does not rewrite or delete existing rows:
+4. Initialize only a newly created, empty database. Review the PostgreSQL schema dump first; do not run this step on a database that already contains project data. Then seed the 38 model-class records:
 
    ```powershell
-   psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f database\migrations\20261127_anonymous_visitors.sql
+   psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f database\schema.sql
+   .\.venv\Scripts\python.exe database\seed_all_38_classes.py
    ```
 
-5. Before running the source-aware API version, apply the additive guidance-provenance migration. It adds source title, publisher, dates, supported-claim and review-status fields to each guidance fact and rate; existing records remain `unverified`:
+5. Apply the additive migrations in this order after the base tables and seed records exist. The first group adds anonymous history and provenance fields; source-specific migrations add only reviewed entries and rates. Existing seed guidance stays unverified unless an individual migration explicitly records complete source provenance.
 
    ```powershell
-   psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f database\migrations\20261129_structured_guidance_provenance.sql
+   $migrations = @(
+     "20261127_anonymous_visitors.sql",
+     "20261128_document2_knowledge_profiles.sql",
+     "20261128_verified_disease_sources.sql",
+     "20261129_structured_guidance_provenance.sql",
+     "20261129_corn_common_rust_tnau_guidance.sql",
+     "20261129_potato_early_blight_tnau_guidance.sql",
+     "20261129_potato_late_blight_tnau_guidance.sql",
+     "20261129_potato_late_blight_ppqs_label_rate.sql",
+     "20261129_tomato_early_blight_tnau_guidance.sql",
+     "20261129_tomato_late_blight_tnau_guidance.sql",
+     "20261129_tomato_leaf_mold_uconn_guidance.sql",
+     "20261129_tomato_septoria_tnau_guidance.sql"
+   )
+   foreach ($migration in $migrations) {
+     psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f "database\migrations\$migration"
+     if ($LASTEXITCODE -ne 0) { throw "Migration failed: $migration" }
+   }
    ```
+
+   Existing databases should be backed up first. Apply migrations once, in order, and retain the applied-file list with deployment records. The SQL files do not provide a centralized migration ledger yet.
 
 6. Start the API from the repository root:
 
@@ -48,7 +68,7 @@ The 38 classes cover Apple, Blueberry, Cherry, Corn (maize), Grape, Orange, Peac
    .\.venv\Scripts\python.exe -m uvicorn main:app --app-dir backend --reload
    ```
 
-The active local database was checked on October 23, 2026: 17 crop rows and unique mappings for all 38 model classes were present. All 38 disease detail lookups resolved. To initialize a **new, empty database**, review `database/schema.sql` first: it is a PostgreSQL dump, not a migration, and drops/recreates constraints. The seed script also updates existing knowledge records, so review its data and back up the database before using it on any populated database. Do not run it as a routine deployment step.
+The local database was audited on November 29, 2026: all 38 model classes have unique mappings and detail rows, source-backed disease guidance covers 7/38 labels, and 27 of 31 rate records fail provenance verification. To initialize a **new, empty database**, review `database/schema.sql` first: it is a PostgreSQL dump, not a migration, and drops/recreates constraints. The seed script updates existing knowledge records; use it only for initial empty-database setup, not as a routine deployment step.
 
 ### Frontend
 
@@ -96,14 +116,14 @@ The model smoke checks use two available images to verify loading, input/output 
 - Image upload validates file content, limits uploads to 10 MB, rejects very large pixel dimensions, uses a generated temporary file, and removes that file after inference.
 - The API retrieves disease details from PostgreSQL. When a class has no matching record, the response contains no invented disease guidance.
 - New prediction history is scoped to a random browser UUID v4; PostgreSQL stores only its SHA-256 key. Records and saved images are returned or deleted only for that owner. Existing pre-migration rows are preserved and are not exposed to new anonymous visitors. Clearing browser storage or changing devices can make anonymous history inaccessible; no recovery mechanism is provided.
-- The local database has complete class-key coverage. That does not verify the scientific quality of every description or treatment entry.
-- The current database contains 27 application-rate rows, and the read-only audit finds none verified. Rates stay out of the API and calculator until a reviewer confirms an authoritative source and records `Product/formulation: <exact label>; [verified]; Source: <HTTPS URL>` in the rate notes. Accepted source hosts are government (`.gov`, `.gov.in`), educational (`.edu`), Tamil Nadu Agricultural University (`.ac.in`), and FAO domains. The area calculator currently supports only exact `g/acre`, `kg/acre`, or `ml/acre` rates with a `per acre` basis; it performs no unit conversions. The UI keeps the affected-area field available when a rate is unavailable and calculates only a rate tied to the selected disease with complete verification metadata.
+- The local database has complete class-key coverage, but source-backed disease guidance currently covers only 7 of the 38 labels. Other seed facts remain unavailable as verified advice until they are reviewed and sourced.
+- The current database contains 31 application-rate rows; 27 fail the provenance audit. Three verified records are biological guidance and one is a chemical rate for the exact Metalaxyl-M 4% + Mancozeb 64% WP formulation and potato late blight, sourced from its PPQS-hosted primary label. Do not generalize that rate to other formulations or crops. The calculator accepts supported gram, kilogram, milliliter, and liter rates per acre or hectare and converts acres/hectares; it calculates only an exact-disease rate with complete source metadata and explicit formulation. No rate is inferred when verification is missing.
 - English and Tamil interface strings are available. Agricultural database entries are shown in Tamil only where a translation exists; untranslated technical material remains in its source language.
 - The single-page interface includes responsive navigation, a locally persisted light/dark theme, a keyboard-operable FAQ, crop/disease directory, and a camera capture input that requests the rear camera where supported by mobile browsers. Theme and language preferences persist in browser storage when available.
 - Chat speech recognition and synthesis use browser Web Speech APIs where supported; raw audio is not uploaded to the Plant Guard API. Browser support and available voices vary.
 - The chatbot uses keyword matching and database content. It is not a general-purpose LLM. Chat history is kept in browser storage. Optional voice input/output uses browser speech APIs; depending on browser settings, the speech provider may process audio. Raw microphone audio is not sent to the Plant Guard API.
 - Notifications show database records only. Read, mark-all-read, and clear actions are scoped to the anonymous user; no scheduler or delivery service is claimed.
-- The area calculator accepts and validates affected acres even when a verified rate is unavailable. It only calculates from an exact-disease rate with an explicit product/formulation, verified authoritative source, and supported unit.
+- The treatment calculator accepts affected area in acres or hectares even when a verified rate is unavailable. It only calculates from an exact-disease rate with an explicit product/formulation, verified authoritative source, and supported unit.
 
 ## API routes
 
