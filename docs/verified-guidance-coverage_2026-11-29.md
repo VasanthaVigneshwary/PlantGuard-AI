@@ -2,12 +2,11 @@
 
 ## Scope and evidence
 
-This is a read-only coverage snapshot after applying the additive migration
-`database/migrations/20261129_corn_common_rust_tnau_guidance.sql` to the local
-`plant_guard_ai` database. The migration was applied twice successfully to
-check idempotence. The API returned HTTP 200 for disease 20 (`Corn Common
-Rust`) and returned source metadata in both the disease response and chatbot
-symptom answer.
+This is a read-only coverage snapshot after applying the additive maize common
+rust and potato late blight migrations to the local `plant_guard_ai` database.
+Both migrations were applied twice successfully to check idempotence. The
+disease API and symptom chatbot returned source-backed content for both
+diseases.
 
 The TNAU source used for this entry is [Maize: Common Rust
 (*Puccinia sorghi*)](https://agritech.tnau.ac.in/crop_protection/maize_disease_new/maize_4.html),
@@ -33,6 +32,15 @@ explicitly asks users to check locally permitted disposal and current product
 labels with an agricultural extension professional. Independent plant
 pathologist review of this new entry has not been obtained.
 
+The subsequent migration
+`database/migrations/20261129_potato_late_blight_tnau_guidance.sql` uses TNAU's
+[Potato: Late Blight page](https://agritech.tnau.ac.in/crop_protection/crop_prot_crop%20diseases_veg_potato_1.html).
+It adds one disease description, three symptoms, two infection/spread facts,
+two prevention measures, and one harvest/storage treatment. It adds no
+pesticide product or dose. The source page includes chemical suggestions,
+which are excluded pending current product-label and local applicability
+review. Independent plant pathologist review has not been obtained.
+
 ## Current database audit
 
 `backend/audit_knowledge_base.py` ran read-only and reported:
@@ -43,10 +51,10 @@ pathologist review of this new entry has not been obtained.
 - 30 application-rate rows exist; 27 fail the provenance audit. The remaining
   three are source-backed biological guidance, not chemical product-label
   approvals.
-- Source-backed disease guidance has been added for five labels so far:
-  Tomato Early Blight, Tomato Late Blight, Tomato Leaf Mold, Tomato Septoria
-  Leaf Spot, and Corn Common Rust. Unverified entries for other labels remain
-  withheld by the application.
+- Source-backed disease guidance has been added for six labels so far: Tomato
+  Early Blight, Tomato Late Blight, Tomato Leaf Mold, Tomato Septoria Leaf
+  Spot, Corn Common Rust, and Potato Late Blight. Unverified entries for other
+  labels remain withheld by the application.
 
 The chat API returns claim-specific source citations. It declines to calculate
 acreage from rates without complete verified source metadata and a product
