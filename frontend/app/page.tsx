@@ -460,8 +460,8 @@ const translations: Record<Language, Record<string, string>> = {
     heroBadge: "AI-powered plant health detection",
     heroCTA: "Scan a Leaf",
     heroSecondary: "How It Works →",
-    heroMain: "Spot plant stress early. Protect what you grow.",
-    heroSubtitle: "Screen a leaf photo with AI, then review source-checked crop guidance when it is available.",
+    heroMain: "A clearer look at every leaf.",
+    heroSubtitle: "Explore AI-assisted leaf screening, then review source-checked crop guidance when it is available.",
     faqTitle: "Frequently asked questions",
     faqHistoryQuestion: "Will I need to create an account?",
     faqHistoryAnswer: "No. Plant Guard AI creates an anonymous browser ID for your history. Clearing browser storage or changing devices may make saved records inaccessible.",
@@ -731,8 +731,8 @@ const translations: Record<Language, Record<string, string>> = {
     heroBadge: "AI-ஆல் இயக்கப்படும் தாவர ஆரோக்கிய கண்டறிதல்",
     heroCTA: "இலையைப் படமெடு",
     heroSecondary: "இது எப்படி வேலை செய்கிறது →",
-    heroMain: "அறிகுறிகளை முன்கூட்டியே அறிந்து, பயிரைக் காப்போம்.",
-    heroSubtitle: "இலைப் புகைப்படத்தை AI மூலம் பரிசோதித்து, சரிபார்க்கப்பட்ட பயிர் வழிகாட்டல் கிடைத்தால் பாருங்கள்.",
+    heroMain: "ஒவ்வொரு இலையையும் தெளிவாகக் கவனியுங்கள்.",
+    heroSubtitle: "AI உதவியுடன் இலைப் படத்தைப் பரிசோதித்து, சரிபார்க்கப்பட்ட பயிர் வழிகாட்டல் கிடைத்தால் பாருங்கள்.",
     faqTitle: "அடிக்கடி கேட்கப்படும் கேள்விகள்",
     faqHistoryQuestion: "கணக்கு உருவாக்க வேண்டுமா?",
     faqHistoryAnswer: "வேண்டாம். வரலாற்றிற்காக Plant Guard AI உலாவியில் அநாமதேய அடையாளத்தை உருவாக்குகிறது. உலாவித் தரவை அழித்தால் அல்லது சாதனத்தை மாற்றினால் சேமித்த பதிவுகளை அணுக முடியாமல் போகலாம்.",
@@ -2340,7 +2340,10 @@ export default function Home() {
       <section id="home" className="pg-hero scroll-mt-24">
         <div className="pg-hero-inner">
           <div className="pg-hero-copy">
-            <Badge className="mb-5">{t.heroBadge}</Badge>
+            <div className="pg-hero-kicker">
+              <span className="pg-hero-kicker-dot" aria-hidden="true" />
+              <span>{t.heroBadge}</span>
+            </div>
             <h1>{t.heroMain}</h1>
             <p className="pg-hero-subtitle">{t.heroSubtitle}</p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -2355,31 +2358,22 @@ export default function Home() {
           </div>
           <Card className="pg-hero-card">
             <div className="pg-hero-art">
-              <div className="pg-hero-art-label">{t.plantHealthScanner}</div>
-              <svg viewBox="0 0 420 360" role="img" aria-label={t.heroIllustration}>
-                <ellipse className="pg-plant-soil" cx="208" cy="316" rx="139" ry="24" fill="#443c2c" />
-                <path d="M77 315 Q98 300 119 315 T161 315 T203 315 T245 315 T287 315 T339 315 L339 340 L77 340Z" fill="#6e583d" opacity=".88" />
-                <g className="pg-plant-growth">
-                  <path className="pg-plant-stem" d="M206 315 C206 243 200 174 173 94" fill="none" stroke="#d6e8d8" strokeWidth="8" strokeLinecap="round" />
-                  <path className="pg-plant-leaf pg-plant-leaf--left" d="M206 256 C151 245 105 213 93 164 C150 158 194 186 206 256Z" fill="#82b98b" />
-                  <path className="pg-plant-leaf pg-plant-leaf--right" d="M196 210 C239 191 277 152 281 106 C229 114 198 148 196 210Z" fill="#a5cb9d" />
-                  <path className="pg-plant-leaf pg-plant-leaf--lower" d="M210 291 C257 277 299 243 310 202 C263 201 224 230 210 291Z" fill="#5a9e6d" />
-                  <path className="pg-plant-veins" d="M206 256 L119 172 M198 207 L265 121 M212 282 L294 216" stroke="#e3f0e2" strokeWidth="3" strokeLinecap="round" />
-                  <g className="pg-plant-bloom">
-                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f2b3a1" />
-                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f5c7a5" transform="rotate(60 173 76)" />
-                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#efad9a" transform="rotate(120 173 76)" />
-                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f6d0a7" transform="rotate(180 173 76)" />
-                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f2b3a1" transform="rotate(240 173 76)" />
-                    <ellipse cx="173" cy="76" rx="11" ry="24" fill="#f8d2aa" transform="rotate(300 173 76)" />
-                    <circle cx="173" cy="76" r="9" fill="#d89c45" />
-                  </g>
-                </g>
-                <ellipse cx="316" cy="85" rx="50" ry="18" fill="#ffffff" opacity=".2" transform="rotate(-34 316 85)" />
-                <circle cx="104" cy="87" r="34" fill="#ffffff" opacity=".12" />
-                <circle cx="346" cy="276" r="20" fill="#ffffff" opacity=".1" />
-              </svg>
-              <div className="pg-hero-visual-caption">{t.guidanceAvailabilityNote}</div>
+              <Image
+                src="/plant-guard-seedling.jpg"
+                alt=""
+                width={2688}
+                height={1792}
+                sizes="(max-width: 760px) 100vw, 48vw"
+                priority
+                className="pg-hero-seedling"
+              />
+              <div className="pg-hero-photo-shade" aria-hidden="true" />
+              <div className="pg-hero-art-label"><span className="pg-hero-kicker-dot" aria-hidden="true" />{t.heroBadge}</div>
+              <div className="pg-hero-brand" aria-label="Plant Guard AI">
+                <Leaf size={23} strokeWidth={1.7} aria-hidden="true" />
+                <span>Plant Guard <i>AI</i></span>
+              </div>
+              <div className="pg-hero-visual-caption">{t.verifiedOnly} <span aria-hidden="true">·</span> {t.modelClassesSummary}</div>
             </div>
           </Card>
         </div>
