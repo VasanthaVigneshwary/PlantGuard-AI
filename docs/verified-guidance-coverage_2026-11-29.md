@@ -3,10 +3,10 @@
 ## Scope and evidence
 
 This is a read-only coverage snapshot after applying the additive maize common
-rust and potato late blight migrations to the local `plant_guard_ai` database.
-Both migrations were applied twice successfully to check idempotence. The
-disease API and symptom chatbot returned source-backed content for both
-diseases.
+rust and potato late blight migrations, including one formulation-specific
+potato label-rate migration, to the local `plant_guard_ai` database. The new
+migrations were applied twice successfully to check idempotence. The disease
+API and chatbot returned source-backed content for the affected records.
 
 The TNAU source used for this entry is [Maize: Common Rust
 (*Puccinia sorghi*)](https://agritech.tnau.ac.in/crop_protection/maize_disease_new/maize_4.html),
@@ -32,14 +32,25 @@ explicitly asks users to check locally permitted disposal and current product
 labels with an agricultural extension professional. Independent plant
 pathologist review of this new entry has not been obtained.
 
-The subsequent migration
+The subsequent guidance migration
 `database/migrations/20261129_potato_late_blight_tnau_guidance.sql` uses TNAU's
 [Potato: Late Blight page](https://agritech.tnau.ac.in/crop_protection/crop_prot_crop%20diseases_veg_potato_1.html).
 It adds one disease description, three symptoms, two infection/spread facts,
 two prevention measures, and one harvest/storage treatment. It adds no
-pesticide product or dose. The source page includes chemical suggestions,
-which are excluded pending current product-label and local applicability
-review. Independent plant pathologist review has not been obtained.
+pesticide product or dose. TNAU's chemical suggestions remain excluded. A
+separate PPQS label migration below adds one independently label-supported
+formulation and rate. Independent plant pathologist review has not been
+obtained.
+
+The PPQS-hosted [primary package label for Metalaxyl-M 4% + Mancozeb 64%
+WP](https://ppqs.gov.in/sites/default/files/metalaxyl-m_4_mancozeb_64_wp93fsyngenta_india_limited_1.pdf)
+explicitly lists potato late blight. The stored label-specific rate is 2,500 g
+formulation/ha (0.25%) in 500-1,000 L water/ha. The label specifies a maximum
+of two applications, a 10-15 day interval depending on disease pressure, a
+24-hour re-entry period, and a 24-day pre-harvest interval. Those cautions
+appear alongside the formulation and source in the website. The record is
+source-verified against the primary label; it has not received independent
+local expert review and must not be generalized to other formulations.
 
 ## Current database audit
 
@@ -48,31 +59,35 @@ review. Independent plant pathologist review has not been obtained.
 - 38 of 38 model classes mapped, with no missing or duplicate mappings.
 - Description, symptom, cause, treatment, and prevention rows exist for all
   38 classes; row presence does not mean source verification.
-- 30 application-rate rows exist; 27 fail the provenance audit. The remaining
-  three are source-backed biological guidance, not chemical product-label
-  approvals.
+- 31 application-rate rows exist; 27 fail the provenance audit. The four
+  remaining rows are three source-backed biological records and one exact
+  formulation-specific chemical rate sourced from the PPQS primary label.
 - Source-backed disease guidance has been added for six labels so far: Tomato
   Early Blight, Tomato Late Blight, Tomato Leaf Mold, Tomato Septoria Leaf
   Spot, Corn Common Rust, and Potato Late Blight. Unverified entries for other
   labels remain withheld by the application.
 
-The chat API returns claim-specific source citations. It declines to calculate
-acreage from rates without complete verified source metadata and a product
-formulation. No dosage is inferred when no eligible rate exists.
+The chat API returns claim-specific source citations and calculates supported
+per-acre or per-hectare rates, converting between those area units when needed.
+It declines to calculate from rates without complete verified source metadata
+and an exact product formulation. No dosage is inferred when no eligible rate
+exists.
 
 ## Verification performed
 
-- Tracked backend suite: 106 tests passed.
+- Tracked backend suite: 107 tests passed.
 - Frontend production build: compiled, TypeScript checks completed, and static
   pages generated.
-- Local database migration: applied twice successfully.
+- Local source migrations: applied twice successfully.
 - Manual local API check: `GET /api/diseases/20` returned the verified maize
-  guidance; the symptom chatbot response returned two citations and no rates.
+  guidance; the potato late blight endpoint returned the exact PPQS formulation
+  and per-hectare rate; the chatbot calculated 2 acres as 0.81 ha and returned
+  2,023.43 g with the label citation and safety details.
 - Starlette emitted the existing warning that `httpx` in `TestClient` is
   deprecated in favor of `httpx2`.
 
 This snapshot verifies local source plumbing and build behavior only. It does
-not claim expert approval, complete agricultural coverage, or production
-deployment verification. See
+not claim independent expert approval, complete agricultural coverage, or
+production deployment verification. See
 `docs/CURRENT_MODEL_AND_SOURCE_AUDIT_2026-11-28.md` for model and field-test
 limitations.

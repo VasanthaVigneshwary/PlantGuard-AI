@@ -124,6 +124,53 @@ class PlantApiTests(unittest.TestCase):
         self.assertNotIn("1.5", payload["response"])
         self.assertEqual(payload["sources"], [])
 
+    def test_chat_converts_acres_for_verified_per_hectare_label_rate(self):
+        disease = (4, "Potato Late Blight", "Potato", None, None, False, None, None, None, None, None, None)
+        label_url = "https://ppqs.gov.in/sites/default/files/metalaxyl-m_4_mancozeb_64_wp93fsyngenta_india_limited_1.pdf"
+        treatment = (
+            9, "Metalaxyl-M 4% + Mancozeb 64% WP", "Chemical fungicide (label-specific)",
+            "Official label-specific use", "Foliar spray", "Follow the current label",
+            31, "Foliar spray", "g/ha", 2500, "per hectare",
+            "500-1,000 L water/ha; 24-hour re-entry; 24-day pre-harvest interval; maximum two applications.",
+            label_url, True, "Primary Package Label: Metalaxyl-M 4% + Mancozeb 64% WP",
+            "CIB&RC / PPQS, Government of India", None, "2026-11-29",
+            "Treatment label for potato late blight", "verified",
+            label_url, True, "Primary Package Label: Metalaxyl-M 4% + Mancozeb 64% WP",
+            "CIB&RC / PPQS, Government of India", None, "2026-11-29",
+            "2,500 g/ha formulation rate for potato late blight", "verified",
+            "Metalaxyl-M 4% + Mancozeb 64% WP",
+        )
+        knowledge = {
+            "disease": disease,
+            "symptoms": [],
+            "causes": [],
+            "treatments": [treatment],
+            "prevention": [],
+        }
+
+        with patch("routes.plant.get_disease_details", return_value=knowledge):
+            response = self.client.post("/api/chat", json={
+                "message": "How much for 2 acres?",
+                "disease_id": 4,
+                "language": "en",
+            })
+            hectare_response = self.client.post("/api/chat", json={
+                "message": "How much product for 1 hectare?",
+                "disease_id": 4,
+                "language": "en",
+            })
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertIn("2500 g/ha", payload["response"])
+        self.assertIn("2 acres (0.81 hectares)", payload["response"])
+        self.assertIn("2023.43 g", payload["response"])
+        self.assertIn("24-day pre-harvest interval", payload["response"])
+        self.assertEqual(payload["sources"][0]["url"], label_url)
+        self.assertEqual(hectare_response.status_code, 200)
+        self.assertIn("For 1 hectare", hectare_response.json()["response"])
+        self.assertIn("2500.00 g", hectare_response.json()["response"])
+
     def test_cors_allows_local_frontend_and_rejects_arbitrary_vercel_origin(self):
         allowed = self.client.options(
             "/api/upload",

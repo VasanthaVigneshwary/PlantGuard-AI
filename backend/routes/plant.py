@@ -900,8 +900,8 @@ async def chat_with_plant_assistant(request: ChatRequest):
         "தடுப்பு", "தடுக்க", "தவிர்க்க", "தடுப்பது", "தடுப்பு எப்படி", "எப்படி தடுப்பது", "எப்படி பரவாமல்", "பரவாமல்", "பரவாமல் தடுக்க", "பரவாமல் இருப்பது", "தடுக்க எப்படி",
     ]
     acreage_keywords = [
-        "acre", "acres", "quantity", "amount", "how much", "how many", "application rate", "dosage", "how much treatment", "how much should i apply", "per acre",
-        "ஏக்கர்", "ஏக்கர்களில்", "ஏக்கருக்கு", "அளவு", "எவ்வளவு", "தேவை", "மருந்து அளவு", "எவ்வளவு மருந்து", "மருந்து எவ்வளவு", "எவ்வளவு மருந்து வேண்டும்",
+        "acre", "acres", "hectare", "hectares", "quantity", "amount", "how much", "how many", "application rate", "dosage", "how much treatment", "how much should i apply", "per acre", "per hectare",
+        "ஏக்கர்", "ஏக்கர்களில்", "ஏக்கருக்கு", "ஹெக்டேர்", "ஹெக்டேருக்கு", "ஹெக்டேர்களில்", "அளவு", "எவ்வளவு", "தேவை", "மருந்து அளவு", "எவ்வளவு மருந்து", "மருந்து எவ்வளவு", "எவ்வளவு மருந்து வேண்டும்",
     ]
     disease_keywords = [
         "what disease", "detected disease", "what is the disease", "what disease is this", "what disease does my plant have", "what is this disease", "what disease is this plant",
@@ -978,7 +978,9 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = f"The known causes for {disease_name} include: {cause_list}."
         return chat_payload(response, ("causes",))
 
-    if any(keyword in lower_message for keyword in acreage_keywords):
+    if any(keyword in lower_message for keyword in acreage_keywords) or re.search(
+        r"\b\d+(?:\.\d+)?\s*ha\b", lower_message
+    ):
         if disease_context is None:
             if language == "ta":
                 response = "ஏக்கர் அடிப்படையில் சிகிச்சை அளவை கணக்கிடுவதற்கு தற்போதைய நோய் சூழல் தேவை. படத்தை பதிவேற்றவும் அல்லது நோயை குறிப்பிடவும்."
@@ -986,14 +988,21 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = "I need the current disease context to calculate acreage-based treatment requirements from the database. Please upload a plant image or specify the disease."
             return chat_payload(response)
 
-        acreage_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:acre|acres|ஏக்கர்|ஏக்கர்களில்|ஏக்கருக்கு)", lower_message)
-        acreage = float(acreage_match.group(1)) if acreage_match else None
+        area_match = re.search(
+            r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>acres?|hectares?|ha|ஏக்கர்களில்|ஏக்கருக்கு|ஏக்கர்|ஹெக்டேருக்கு|ஹெக்டேர்களில்|ஹெக்டேர்)(?![a-z])",
+            lower_message,
+        )
+        area_value = float(area_match.group("value")) if area_match else None
+        area_label = area_match.group("unit") if area_match else None
+        requested_area_unit = None
+        if area_label:
+            requested_area_unit = "acre" if area_label.startswith("acre") or "ஏக்கர்" in area_label else "ha"
 
-        if acreage is None or not math.isfinite(acreage) or acreage <= 0:
+        if area_value is None or not math.isfinite(area_value) or area_value <= 0:
             if language == "ta":
-                response = "ஏக்கர் எண்ணை குறிப்பிடும்போது நான் சிகிச்சை அளவை கணக்கிட முடியும். உதாரணம்: '2 ஏக்கருக்கு எவ்வளவு மருந்து வேண்டும்?'"
+                response = "பாதிக்கப்பட்ட பரப்பளவை ஏக்கர் அல்லது ஹெக்டேரில் குறிப்பிடும்போது மட்டும், சரிபார்க்கப்பட்ட லேபிள் வீதத்தின்படி கணக்கிட முடியும். உதாரணம்: '2 ஏக்கருக்கு எவ்வளவு மருந்து வேண்டும்?'"
             else:
-                response = "I can calculate acreage-based treatment needs when you specify the affected area in acres. For example: 'How much treatment do I need for 2 acres?'."
+                response = "I can calculate treatment quantities when you specify the affected area in acres or hectares. For example: 'How much treatment do I need for 2 acres?'."
             return chat_payload(response)
 
         area_rates = []
@@ -1010,47 +1019,82 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 continue
             unit = str(row[8] or "").strip()
             basis = str(row[10] or "").strip().lower()
-            if not math.isfinite(rate) or rate <= 0 or basis != "per acre":
+            unit_match = re.fullmatch(
+                r"(?P<quantity>g|kg|ml|l)\s*/\s*(?P<area>acres?|hectares?|ha)",
+                unit,
+                flags=re.IGNORECASE,
+            )
+            if not math.isfinite(rate) or rate <= 0 or not unit_match:
                 continue
-            if re.fullmatch(r"(?:g|kg|ml|l)\s*/\s*acre", unit, flags=re.IGNORECASE):
-                rate_source = source_details_from_row(row, (20, 22, 23, 24, 25, 26))
-                if not rate_source:
-                    continue
-                area_rates.append({
-                    "product": row[28].strip(),
-                    "rate": rate,
-                    "unit": unit,
-                    "method": row[7],
-                    "basis": row[10],
-                    "source": rate_source,
-                })
+            rate_area_label = unit_match.group("area").lower()
+            rate_area_unit = "acre" if rate_area_label.startswith("acre") else "ha"
+            valid_bases = {"per acre", "per acres"} if rate_area_unit == "acre" else {"per ha", "per hectare", "per hectares"}
+            if basis not in valid_bases:
+                continue
+            rate_source = source_details_from_row(row, (20, 22, 23, 24, 25, 26))
+            if not rate_source:
+                continue
+            area_rates.append({
+                "product": row[28].strip(),
+                "rate": rate,
+                "quantity_unit": unit_match.group("quantity").lower(),
+                "area_unit": rate_area_unit,
+                "unit": unit,
+                "method": row[7],
+                "basis": row[10],
+                "notes": str(row[11] or "").strip(),
+                "source": rate_source,
+            })
 
         if not area_rates:
             if language == "ta":
-                response = f"தற்போதைய அறிவு தளத்தில் {disease_name} நோய்க்கான ஏக்கர் அடிப்படையிலான பயன்பாட்டு வீதம் கிடைக்கவில்லை. நான் யூகிக்க மாட்டேன்; தற்போதைய தயாரிப்பு லேபிள் மற்றும் விவசாய வழிகாட்டல்களை சரிபார்க்கவும்."
+                response = f"தற்போதைய அறிவு தளத்தில் {disease_name} நோய்க்கான இந்த பரப்பளவு அலகில் சரிபார்க்கப்பட்ட பயன்பாட்டு வீதம் கிடைக்கவில்லை. நான் யூகிக்க மாட்டேன்; தற்போதைய தயாரிப்பு லேபிள் மற்றும் விவசாய வழிகாட்டல்களை சரிபார்க்கவும்."
             else:
-                response = f"The current knowledge base does not include a usable acreage-based application rate for {disease_name}. I should not guess a rate. Please verify the current product label and applicable agricultural guidance."
+                area_rate_description = "acreage-based application rate" if requested_area_unit == "acre" else "hectare-based application rate"
+                response = f"The current knowledge base does not include a usable {area_rate_description} for {disease_name}. I should not guess a rate. Please verify the current product label and applicable agricultural guidance."
             return chat_payload(response)
 
         selected = area_rates[0]
-        total_required = acreage * float(selected["rate"])
+        acre_to_hectare = 0.40468564224
+        rate_area_value = area_value
+        if requested_area_unit != selected["area_unit"]:
+            rate_area_value = area_value * acre_to_hectare if requested_area_unit == "acre" else area_value / acre_to_hectare
+        total_required = rate_area_value * float(selected["rate"])
         if not math.isfinite(total_required):
             if language == "ta":
                 response = "கணக்கிடப்பட்ட பரப்பளவு மிகப் பெரியதாக உள்ளது. சரியான ஏக்கர் எண்ணை உள்ளிட்டு மீண்டும் முயற்சிக்கவும்."
             else:
                 response = "That area is too large to calculate safely. Please enter a valid acreage value and try again."
             return chat_payload(response)
+        requested_area_name = "acre" if requested_area_unit == "acre" else "hectare"
+        if requested_area_name == "acre":
+            requested_area_name = "ஏக்கர்" if language == "ta" else ("acre" if area_value == 1 else "acres")
+        else:
+            requested_area_name = "ஹெக்டேர்" if language == "ta" else ("hectare" if area_value == 1 else "hectares")
+        if selected["area_unit"] != requested_area_unit:
+            if language == "ta":
+                rate_area_name = "ஹெக்டேர்" if selected["area_unit"] == "ha" else "ஏக்கர்"
+            elif selected["area_unit"] == "ha":
+                rate_area_name = "hectare" if abs(rate_area_value - 1) < 1e-9 else "hectares"
+            else:
+                rate_area_name = "acre" if abs(rate_area_value - 1) < 1e-9 else "acres"
+            calculation_area = f"{rate_area_value:.2f} {rate_area_name}"
+            displayed_area = f"{area_value:g} {requested_area_name} ({calculation_area})"
+        else:
+            displayed_area = f"{area_value:g} {requested_area_name}"
+        product_rate = f"{selected['rate']:g} {selected['quantity_unit']}/{selected['area_unit']}"
+        total_amount = f"{total_required:.2f} {selected['quantity_unit']}"
+        label_notes = f" Label instructions: {selected['notes']}" if selected["notes"] else ""
         if language == "ta":
             response = (
-                f"தற்போதைய தரவுத்தள வீதத்தின்படி {selected['product']} தயாரிப்புக்கு {selected['rate']} {selected['unit']} ஒரு ஏக்கருக்கு வீதம் உள்ளது. "
-                f"{acreage} ஏக்கருக்கு மதிப்பிடப்பட்ட மொத்த அளவு {total_required:.2f} {selected['unit']}. "
-                f"சிகிச்சையைப் பயன்படுத்துவதற்கு முன் தயாரிப்பு லேபிள் மற்றும் உள்ளூர் விவசாய வழிகாட்டல்களை எப்போதும் சரிபார்க்கவும்."
+                f"சரிபார்க்கப்பட்ட லேபிளின்படி {selected['product']} வீதம் {product_rate}. {displayed_area} பரப்பளவுக்கு மதிப்பிடப்பட்ட அளவு {total_amount}. "
+                f"இந்தத் துல்லியமான தயாரிப்பு வடிவத்திற்கான தற்போதைய லேபிளையும் உள்ளூர் விதிகளையும் பயன்படுத்துவதற்கு முன் சரிபார்க்கவும்.{label_notes}"
             )
         else:
             response = (
-                f"Using the current database rate for {selected['product']}, the rate is {selected['rate']} {selected['unit']} per acre. "
-                f"For {acreage} acres, the estimated total is {total_required:.2f} {selected['unit']}. "
-                f"Always verify the current product label and local agricultural guidance before applying the treatment."
+                f"The source-backed rate for {selected['product']} is {product_rate}. "
+                f"For {displayed_area}, the estimated product quantity is {total_amount}. "
+                f"Use only this exact formulation and check its current package label and applicable local rules before use.{label_notes}"
             )
         return chat_payload(response, extra_sources=(selected["source"],))
 
