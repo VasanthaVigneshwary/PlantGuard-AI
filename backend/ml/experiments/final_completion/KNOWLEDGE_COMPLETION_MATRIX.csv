@@ -1,39 +1,39 @@
 model_class,crop,condition,description_has_verified_source,symptoms_has_verified_source,causes_has_verified_source,treatments_has_verified_source,prevention_has_verified_source,verified_application_rate_count,frontend_calculable_rate_count
-Apple___Apple_scab,Apple,Apple_scab,false,false,false,false,false,0,0
-Apple___Black_rot,Apple,Black_rot,false,false,false,false,false,0,0
-Apple___Cedar_apple_rust,Apple,Cedar_apple_rust,false,false,false,false,false,0,0
+Apple___Apple_scab,Apple,Apple_scab,true,false,false,false,false,0,0
+Apple___Black_rot,Apple,Black_rot,true,false,false,false,false,0,0
+Apple___Cedar_apple_rust,Apple,Cedar_apple_rust,true,false,false,false,false,0,0
 Apple___healthy,Apple,healthy,false,false,false,false,false,0,0
 Blueberry___healthy,Blueberry,healthy,false,false,false,false,false,0,0
-Cherry_(including_sour)___Powdery_mildew,Cherry_(including_sour),Powdery_mildew,false,false,false,false,false,0,0
+Cherry_(including_sour)___Powdery_mildew,Cherry_(including_sour),Powdery_mildew,true,false,false,false,false,0,0
 Cherry_(including_sour)___healthy,Cherry_(including_sour),healthy,false,false,false,false,false,0,0
-Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot,Corn_(maize),Cercospora_leaf_spot Gray_leaf_spot,false,false,false,false,false,0,0
+Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot,Corn_(maize),Cercospora_leaf_spot Gray_leaf_spot,true,false,false,false,false,0,0
 Corn_(maize)___Common_rust_,Corn_(maize),Common_rust_,true,true,true,true,true,0,0
-Corn_(maize)___Northern_Leaf_Blight,Corn_(maize),Northern_Leaf_Blight,false,false,false,false,false,0,0
+Corn_(maize)___Northern_Leaf_Blight,Corn_(maize),Northern_Leaf_Blight,true,false,false,false,false,0,0
 Corn_(maize)___healthy,Corn_(maize),healthy,false,false,false,false,false,0,0
-Grape___Black_rot,Grape,Black_rot,false,false,false,false,false,0,0
-Grape___Esca_(Black_Measles),Grape,Esca_(Black_Measles),false,false,false,false,false,0,0
-Grape___Leaf_blight_(Isariopsis_Leaf_Spot),Grape,Leaf_blight_(Isariopsis_Leaf_Spot),false,false,false,false,false,0,0
+Grape___Black_rot,Grape,Black_rot,true,false,false,false,false,0,0
+Grape___Esca_(Black_Measles),Grape,Esca_(Black_Measles),true,false,false,false,false,0,0
+Grape___Leaf_blight_(Isariopsis_Leaf_Spot),Grape,Leaf_blight_(Isariopsis_Leaf_Spot),true,false,false,false,false,0,0
 Grape___healthy,Grape,healthy,false,false,false,false,false,0,0
-Orange___Haunglongbing_(Citrus_greening),Orange,Haunglongbing_(Citrus_greening),false,false,false,false,false,0,0
-Peach___Bacterial_spot,Peach,Bacterial_spot,false,false,false,false,false,0,0
+Orange___Haunglongbing_(Citrus_greening),Orange,Haunglongbing_(Citrus_greening),true,false,false,false,false,0,0
+Peach___Bacterial_spot,Peach,Bacterial_spot,true,false,false,false,false,0,0
 Peach___healthy,Peach,healthy,false,false,false,false,false,0,0
-"Pepper,_bell___Bacterial_spot","Pepper,_bell",Bacterial_spot,false,false,false,false,false,0,0
+"Pepper,_bell___Bacterial_spot","Pepper,_bell",Bacterial_spot,true,false,false,false,false,0,0
 "Pepper,_bell___healthy","Pepper,_bell",healthy,false,false,false,false,false,0,0
 Potato___Early_blight,Potato,Early_blight,true,true,true,true,true,0,0
 Potato___Late_blight,Potato,Late_blight,true,true,true,true,true,1,1
 Potato___healthy,Potato,healthy,false,false,false,false,false,0,0
 Raspberry___healthy,Raspberry,healthy,false,false,false,false,false,0,0
 Soybean___healthy,Soybean,healthy,false,false,false,false,false,0,0
-Squash___Powdery_mildew,Squash,Powdery_mildew,false,false,false,false,false,0,0
-Strawberry___Leaf_scorch,Strawberry,Leaf_scorch,false,false,false,false,false,0,0
+Squash___Powdery_mildew,Squash,Powdery_mildew,true,false,false,false,false,0,0
+Strawberry___Leaf_scorch,Strawberry,Leaf_scorch,true,false,false,false,false,0,0
 Strawberry___healthy,Strawberry,healthy,false,false,false,false,false,0,0
 Tomato___Bacterial_spot,Tomato,Bacterial_spot,true,true,true,true,true,0,0
 Tomato___Early_blight,Tomato,Early_blight,true,true,true,true,true,1,0
 Tomato___Late_blight,Tomato,Late_blight,true,true,true,true,true,1,1
 Tomato___Leaf_Mold,Tomato,Leaf_Mold,true,true,true,true,true,0,0
 Tomato___Septoria_leaf_spot,Tomato,Septoria_leaf_spot,true,true,true,true,true,1,0
-Tomato___Spider_mites Two-spotted_spider_mite,Tomato,Spider_mites Two-spotted_spider_mite,false,false,false,false,false,0,0
-Tomato___Target_Spot,Tomato,Target_Spot,false,false,false,false,false,0,0
-Tomato___Tomato_Yellow_Leaf_Curl_Virus,Tomato,Tomato_Yellow_Leaf_Curl_Virus,false,false,false,false,false,0,0
-Tomato___Tomato_mosaic_virus,Tomato,Tomato_mosaic_virus,false,false,false,false,false,0,0
+Tomato___Spider_mites Two-spotted_spider_mite,Tomato,Spider_mites Two-spotted_spider_mite,true,false,false,false,false,0,0
+Tomato___Target_Spot,Tomato,Target_Spot,true,false,false,false,false,0,0
+Tomato___Tomato_Yellow_Leaf_Curl_Virus,Tomato,Tomato_Yellow_Leaf_Curl_Virus,true,false,false,false,false,0,0
+Tomato___Tomato_mosaic_virus,Tomato,Tomato_mosaic_virus,true,false,false,false,false,0,0
 Tomato___healthy,Tomato,healthy,false,false,false,false,false,0,0

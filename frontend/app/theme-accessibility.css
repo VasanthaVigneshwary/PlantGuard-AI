@@ -1,0 +1,225 @@
+/* Accessible theme layer. Loaded last so legacy component colors cannot defeat theme contrast. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --pg-background: #f7f8f5;
+  --pg-surface: #ffffff;
+  --pg-surface-muted: #eef2ec;
+  --pg-ink: #17231b;
+  --pg-ink-muted: #4b5b50;
+  --pg-border: #cbd5cc;
+  --pg-control-border: #738578;
+  --pg-control-placeholder: #526357;
+  --pg-focus: #176b49;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pg-background: #111a15;
+  --pg-surface: #1b2820;
+  --pg-surface-muted: #233329;
+  --pg-ink: #f2f7f3;
+  --pg-ink-muted: #c4d1c8;
+  --pg-border: #506156;
+  --pg-control-border: #8c9e91;
+  --pg-control-placeholder: #c3d0c7;
+  --pg-focus: #a3e4bd;
+  --color-white: #1b2820;
+  --color-slate-50: #111a15;
+  --color-slate-100: #1b2820;
+  --color-slate-200: #2d3d32;
+  --color-slate-300: #405347;
+  --color-slate-400: #9aaba0;
+  --color-slate-500: #b3c1b8;
+  --color-slate-600: #c4d1c8;
+  --color-slate-700: #d5dfd9;
+  --color-slate-800: #e4ece7;
+  --color-slate-900: #f2f7f3;
+}
+html, body { background-color: var(--pg-background); color: var(--pg-ink); }
+.pg-app { background-color: var(--pg-background) !important; color: var(--pg-ink); }
+.pg-app :where(p, li, dd, dt, label, summary, figcaption, small) { color: inherit; }
+.pg-app :where(input, select, textarea) {
+  border-color: var(--pg-control-border) !important;
+  background-color: var(--pg-surface) !important;
+  color: var(--pg-ink) !important;
+}
+.pg-app :where(input, textarea)::placeholder { color: var(--pg-control-placeholder) !important; opacity: 1; }
+.pg-app :where(select option) { background: var(--pg-surface) !important; color: var(--pg-ink) !important; }
+.pg-app :where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+  border-color: var(--pg-border) !important;
+  background-color: var(--pg-surface-muted) !important;
+  color: var(--pg-ink-muted) !important;
+  opacity: 1;
+}
+.pg-app :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--pg-focus) !important;
+  outline-offset: 3px;
+}
+.pg-navbar { border-color: var(--pg-border) !important; background: color-mix(in srgb, var(--pg-surface) 94%, transparent) !important; }
+.pg-mobile-menu, .pg-modal, .pg-chat-panel, .pg-upload-workspace,
+.pg-result-card > div:nth-child(2), .pg-library .rounded-2xl,
+#history article, #history .rounded-2xl, .pg-features .grid > div, .pg-faq details {
+  border-color: var(--pg-border) !important;
+  background-color: var(--pg-surface) !important;
+  color: var(--pg-ink);
+}
+.pg-analyzer, #result, #history, .pg-faq, .pg-cta, .pg-features,
+.pg-library, #library, #how-it-works, .pg-about {
+  background-color: var(--pg-background) !important;
+  color: var(--pg-ink);
+}
+.pg-analyzer h2, #result h2, #library h2, #history h2, #how-it-works h2,
+.pg-features h2, .pg-faq h2, .pg-about h2, .pg-hero-copy h1 { color: var(--pg-ink) !important; }
+.pg-analyzer p, #result p, #library p, #history p, #how-it-works p,
+.pg-features p, .pg-faq p, .pg-about p, .pg-hero-subtitle,
+.pg-hero-points, .pg-hero-kicker { color: var(--pg-ink-muted) !important; }
+.pg-dropzone { border-color: var(--pg-control-border) !important; background: var(--pg-surface-muted) !important; color: var(--pg-ink) !important; }
+/* The legacy dropzone label rule also matched the nested crop label. */
+#analyzer .pg-dropzone label[for="prediction-crop"] {
+  min-height: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--pg-ink) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+.pg-hero { color: var(--pg-ink); }
+.pg-hero-copy .pg-button--secondary { border-color: var(--pg-control-border) !important; background: var(--pg-surface) !important; color: var(--pg-ink) !important; }
+.pg-hero-copy .pg-button--primary, .pg-chat-launcher, .pg-button--primary {
+  border-color: #185b3d !important; background-color: #185b3d !important; color: #ffffff !important;
+}
+.pg-footer { border-color: #52665a !important; background-color: #17251d !important; color: #f2f7f3 !important; }
+.pg-footer :where(p, span, a, button, h2, h3, small) { color: #e0ebe4 !important; }
+.pg-chat-panel > div:first-child, .pg-chat-panel .pg-chat-user-message {
+  border-color: #3f7055 !important; background-color: #24573d !important; color: #ffffff !important;
+}
+.pg-chat-panel .pg-chat-user-time { color: #e1f1e7 !important; }
+.pg-chat-panel .rounded-bl-md { border-color: var(--pg-border) !important; background: var(--pg-surface-muted) !important; color: var(--pg-ink) !important; }
+:root[data-theme="dark"] .pg-result-card > div:first-child { color: #fff !important; }
+:root[data-theme="dark"] .pg-result-card > div:first-child :where(*) { color: #fff !important; }
+
+/* Later legacy selectors use :root[data-theme] and !important; match their
+   specificity here so the intended neutral night palette wins consistently. */
+:root[data-theme="dark"] .pg-hero {
+  background: radial-gradient(ellipse at 74% 36%, rgb(231 195 113 / 18%), transparent 34rem),
+    linear-gradient(112deg, #1b2921 0%, #202d24 55%, #293229 100%) !important;
+}
+:root[data-theme="dark"] .pg-analyzer,
+:root[data-theme="dark"] #result,
+:root[data-theme="dark"] #history,
+:root[data-theme="dark"] .pg-features,
+:root[data-theme="dark"] .pg-faq,
+:root[data-theme="dark"] .pg-cta {
+  background: #18231c !important;
+  color: #f2f7f3 !important;
+}
+:root[data-theme="dark"] .pg-library,
+:root[data-theme="dark"] #library,
+:root[data-theme="dark"] #how-it-works,
+:root[data-theme="dark"] .pg-about {
+  background: #202d24 !important;
+  color: #f2f7f3 !important;
+}
+:root[data-theme="dark"] .pg-library > div > p.rounded-xl.border,
+:root[data-theme="dark"] .pg-directory-note {
+  border-color: #8a7444 !important;
+  background: #382f1c !important;
+  color: #fff0c2 !important;
+}
+:root[data-theme="dark"] .pg-library > div > p.rounded-xl.border * { color: #fff0c2 !important; }
+:root[data-theme="dark"] #analyzer > div > div:first-child > span,
+:root[data-theme="dark"] #library > div > div:first-child > p:first-child,
+:root[data-theme="dark"] #history > div > div:first-child > p:first-child,
+:root[data-theme="dark"] #how-it-works > div > div:first-child > span,
+:root[data-theme="dark"] .pg-features > div > div:first-child > span,
+:root[data-theme="dark"] .pg-about > div > div:first-child > span {
+  border-color: #506156 !important;
+  background: #293a30 !important;
+  color: #d7e5da !important;
+}
+:root[data-theme="dark"] #library > div > div:first-child > p:last-child {
+  display: block !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: #d2ddd5 !important;
+  font-size: 1rem !important;
+  letter-spacing: normal !important;
+}
+:root[data-theme="dark"] .pg-upload-workspace,
+:root[data-theme="dark"] .pg-result-card > div:nth-child(2),
+:root[data-theme="dark"] .pg-library .rounded-2xl,
+:root[data-theme="dark"] #history article,
+:root[data-theme="dark"] #history .rounded-2xl,
+:root[data-theme="dark"] .pg-features .grid > div,
+:root[data-theme="dark"] .pg-faq details,
+:root[data-theme="dark"] .pg-chat-panel,
+:root[data-theme="dark"] .pg-chat-panel > div:last-child {
+  border-color: #506156 !important;
+  background-color: #223129 !important;
+  color: #f2f7f3 !important;
+}
+:root[data-theme="dark"] .pg-dropzone { background: #1b2820 !important; color: #f2f7f3 !important; }
+
+/* In dark mode, keep semantic backgrounds dark and their text bright. */
+:root[data-theme="dark"] .pg-app [class~="bg-white"],
+:root[data-theme="dark"] .pg-app [class~="bg-slate-50"],
+:root[data-theme="dark"] .pg-app [class~="bg-slate-100"],
+:root[data-theme="dark"] .pg-app [class~="bg-slate-200"] { background-color: var(--pg-surface) !important; }
+:root[data-theme="dark"] .pg-app [class~="bg-green-50"],
+:root[data-theme="dark"] .pg-app [class~="bg-green-50/50"],
+:root[data-theme="dark"] .pg-app [class~="bg-green-100"],
+:root[data-theme="dark"] .pg-app [class~="bg-green-300"],
+:root[data-theme="dark"] .pg-app [class~="bg-amber-50"],
+:root[data-theme="dark"] .pg-app [class~="bg-blue-50"],
+:root[data-theme="dark"] .pg-app [class~="bg-blue-100"],
+:root[data-theme="dark"] .pg-app [class~="bg-orange-50"],
+:root[data-theme="dark"] .pg-app [class~="bg-orange-100"],
+:root[data-theme="dark"] .pg-app [class~="bg-red-50"],
+:root[data-theme="dark"] .pg-app [class~="bg-sky-50"],
+:root[data-theme="dark"] .pg-app [class~="bg-yellow-50"] { background-color: #27372d !important; }
+:root[data-theme="dark"] .pg-app [class~="bg-green-700"],
+:root[data-theme="dark"] .pg-app [class~="bg-green-800"],
+:root[data-theme="dark"] .pg-app [class~="bg-blue-600"],
+:root[data-theme="dark"] .pg-app [class~="bg-red-500"] { background-color: #24573d !important; color: #fff !important; }
+:root[data-theme="dark"] .pg-app [class~="text-green-50"],
+:root[data-theme="dark"] .pg-app [class~="text-green-100"] { color: #e1f1e7 !important; }
+:root[data-theme="dark"] .pg-app [class~="text-green-600"],
+:root[data-theme="dark"] .pg-app [class~="text-green-700"],
+:root[data-theme="dark"] .pg-app [class~="text-green-800"],
+:root[data-theme="dark"] .pg-app [class~="text-green-900"],
+:root[data-theme="dark"] .pg-app [class~="text-green-900/70"],
+:root[data-theme="dark"] .pg-app [class~="text-green-950"],
+:root[data-theme="dark"] .pg-app [class~="text-amber-600"],
+:root[data-theme="dark"] .pg-app [class~="text-amber-700"],
+:root[data-theme="dark"] .pg-app [class~="text-amber-800"],
+:root[data-theme="dark"] .pg-app [class~="text-amber-900"],
+:root[data-theme="dark"] .pg-app [class~="text-amber-950"],
+:root[data-theme="dark"] .pg-app [class~="text-blue-700"],
+:root[data-theme="dark"] .pg-app [class~="text-blue-800"],
+:root[data-theme="dark"] .pg-app [class~="text-orange-700"],
+:root[data-theme="dark"] .pg-app [class~="text-orange-900"],
+:root[data-theme="dark"] .pg-app [class~="text-red-700"],
+:root[data-theme="dark"] .pg-app [class~="text-red-800"],
+:root[data-theme="dark"] .pg-app [class~="text-sky-900"],
+:root[data-theme="dark"] .pg-app [class~="text-sky-950"],
+:root[data-theme="dark"] .pg-app [class~="text-yellow-800"],
+:root[data-theme="dark"] .pg-app [class~="text-yellow-900"] { color: #d8f0df !important; }
+:root[data-theme="dark"] .pg-app [class~="text-purple-600"] { color: #dfc6ff !important; }
+:root[data-theme="dark"] .pg-app [class~="border-slate-200"],
+:root[data-theme="dark"] .pg-app [class~="border-slate-300"],
+:root[data-theme="dark"] .pg-app [class~="border-green-100"],
+:root[data-theme="dark"] .pg-app [class~="border-green-200"],
+:root[data-theme="dark"] .pg-app [class~="border-green-300"],
+:root[data-theme="dark"] .pg-app [class~="border-amber-200"],
+:root[data-theme="dark"] .pg-app [class~="border-amber-300"],
+:root[data-theme="dark"] .pg-app [class~="border-red-200"],
+:root[data-theme="dark"] .pg-app [class~="border-red-300"],
+:root[data-theme="dark"] .pg-app [class~="border-sky-200"],
+:root[data-theme="dark"] .pg-app [class~="border-yellow-200"] { border-color: #596d60 !important; }
+:root[data-theme="dark"] .pg-app [class~="placeholder-slate-400"]::placeholder,
+:root[data-theme="dark"] .pg-app [class~="placeholder-slate-500"]::placeholder { color: #c3d0c7 !important; opacity: 1; }
+.pg-app [class~="text-white"] { color: #ffffff !important; }
