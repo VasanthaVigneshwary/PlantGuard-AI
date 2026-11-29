@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from database import get_connection
-from services.database_service import _has_verified_rate_source
+from services.database_service import is_verified_guidance_record
 
 
 CLASSES_PATH = Path(__file__).resolve().parent / "ml" / "models" / "classes.json"
@@ -60,8 +60,13 @@ def audit_knowledge_base():
         }
         details_by_class = {row[0]: row for row in mapping_rows}
 
-        cursor.execute("SELECT notes FROM application_rates;")
-        rate_notes = [row[0] for row in cursor.fetchall()]
+        cursor.execute("""
+            SELECT verified, source_url, source_title, source_publisher,
+                   source_accessed_at, source_supports, verification_status,
+                   product_formulation
+            FROM application_rates;
+        """)
+        rate_rows = cursor.fetchall()
 
         missing_classes = [label for label in classes if label not in mapping_counts]
         duplicate_mappings = {
@@ -70,7 +75,12 @@ def audit_knowledge_base():
             if mapping_counts.get(label, 0) > 1
         }
         unverified_rates = sum(
-            not _has_verified_rate_source(notes) for notes in rate_notes
+            not (
+                is_verified_guidance_record(*row[:7])
+                and isinstance(row[7], str)
+                and bool(row[7].strip())
+            )
+            for row in rate_rows
         )
         missing_class_details = {
             category: [
@@ -95,7 +105,7 @@ def audit_knowledge_base():
             "mapping_coverage_complete": not missing_classes and not duplicate_mappings,
             "detail_coverage_by_class": detail_coverage,
             "classes_missing_details": missing_class_details,
-            "application_rate_count": len(rate_notes),
+            "application_rate_count": len(rate_rows),
             "unverified_application_rate_count": unverified_rates,
         }
     finally:

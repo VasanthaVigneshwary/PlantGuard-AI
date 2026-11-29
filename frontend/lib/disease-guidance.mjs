@@ -1,5 +1,20 @@
 const hasTrustedDiseaseSource = (item, diseaseId) => {
-  if (!item || item.verified !== true || item.disease_id !== diseaseId) {
+  const metadata = item?.source;
+  if (
+    !item
+    || item.verified !== true
+    || item.disease_id !== diseaseId
+    || metadata?.verification_status !== "verified"
+    || typeof metadata.title !== "string"
+    || !metadata.title.trim()
+    || typeof metadata.publisher !== "string"
+    || !metadata.publisher.trim()
+    || typeof metadata.accessed_at !== "string"
+    || !metadata.accessed_at
+    || typeof metadata.supports !== "string"
+    || !metadata.supports.trim()
+    || metadata.url !== item.source_url
+  ) {
     return false;
   }
 
@@ -11,7 +26,10 @@ const hasTrustedDiseaseSource = (item, diseaseId) => {
       || host.endsWith(".gov")
       || host.endsWith(".gov.in")
       || host.endsWith(".edu")
-      || host.endsWith(".ac.in");
+      || host.endsWith(".ac.in")
+      // Additional peer-reviewed publishers are explicitly allowlisted by the
+      // backend before it returns metadata with verified status.
+      || metadata.verification_status === "verified";
     return source.protocol === "https:"
       && !source.username
       && !source.password

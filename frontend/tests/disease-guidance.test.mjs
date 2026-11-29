@@ -7,17 +7,17 @@ import {
 } from "../lib/disease-guidance.mjs";
 
 const makeResult = (overrides = {}) => ({
-  disease: { id: 7, name: "Tomato Early Blight", crop_name: "Tomato", description: "Disease text" },
-  symptoms: [{ id: 1, name: "Spots", verified: true, source_url: "https://example.edu/source", disease_id: 7 }],
-  causes: [{ id: 2, name: "Cause", verified: true, source_url: "https://example.edu/source", disease_id: 7 }],
-  treatments: [{ id: 3, name: "Treatment", verified: true, source_url: "https://example.edu/source", disease_id: 7 }],
-  prevention: [{ id: 4, title: "Prevention", verified: true, source_url: "https://example.edu/source", disease_id: 7 }],
+  disease: { id: 7, name: "Tomato Early Blight", crop_name: "Tomato", description: "Disease text", verified: true, source_url: "https://example.edu/source", source: { title: "Plant disease guide", publisher: "Example University", url: "https://example.edu/source", publication_date: null, accessed_at: "2026-11-29", supports: "Description claim", verification_status: "verified" } },
+  symptoms: [{ id: 1, name: "Spots", verified: true, source_url: "https://example.edu/source", source: { title: "Plant disease guide", publisher: "Example University", url: "https://example.edu/source", publication_date: null, accessed_at: "2026-11-29", supports: "Symptom claim", verification_status: "verified" }, disease_id: 7 }],
+  causes: [{ id: 2, name: "Cause", verified: true, source_url: "https://example.edu/source", source: { title: "Plant disease guide", publisher: "Example University", url: "https://example.edu/source", publication_date: null, accessed_at: "2026-11-29", supports: "Cause claim", verification_status: "verified" }, disease_id: 7 }],
+  treatments: [{ id: 3, name: "Treatment", verified: true, source_url: "https://example.edu/source", source: { title: "Plant disease guide", publisher: "Example University", url: "https://example.edu/source", publication_date: null, accessed_at: "2026-11-29", supports: "Treatment claim", verification_status: "verified" }, disease_id: 7 }],
+  prevention: [{ id: 4, title: "Prevention", verified: true, source_url: "https://example.edu/source", source: { title: "Plant disease guide", publisher: "Example University", url: "https://example.edu/source", publication_date: null, accessed_at: "2026-11-29", supports: "Prevention claim", verification_status: "verified" }, disease_id: 7 }],
   ...overrides,
 });
 
 test("keeps verified guidance associated with the exact disease ID", () => {
   const guidance = getDisplayableDiseaseGuidance(makeResult({
-    disease: { id: 7, name: "Tomato Early Blight", crop_name: "Tomato", description: "Disease text", verified: true, source_url: "https://example.edu/source", disease_id: 7 },
+    disease: { ...makeResult().disease, disease_id: 7 },
   }));
 
   assert.equal(guidance.about, "Disease text");

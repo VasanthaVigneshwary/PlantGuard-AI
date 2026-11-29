@@ -156,6 +156,16 @@ function saveTheme(theme: "light" | "dark") {
   window.dispatchEvent(new Event(THEME_EVENT));
 }
 
+interface SourceDetails {
+  title: string;
+  publisher: string;
+  url: string;
+  publication_date: string | null;
+  accessed_at: string;
+  supports: string;
+  verification_status: "verified";
+}
+
 interface PredictionResult {
   message?: string;
   filename?: string;
@@ -205,6 +215,7 @@ interface PredictionResult {
     description: string | null;
     verified?: boolean;
     source_url?: string | null;
+    source?: SourceDetails | null;
     disease_id?: number;
   };
   symptoms: {
@@ -213,6 +224,7 @@ interface PredictionResult {
     description: string;
     verified?: boolean;
     source_url?: string | null;
+    source?: SourceDetails | null;
     disease_id?: number;
   }[];
   causes: {
@@ -221,6 +233,7 @@ interface PredictionResult {
     description: string;
     verified?: boolean;
     source_url?: string | null;
+    source?: SourceDetails | null;
     disease_id?: number;
   }[];
   treatments: {
@@ -232,6 +245,7 @@ interface PredictionResult {
     precautions: string;
     verified?: boolean;
     source_url?: string | null;
+    source?: SourceDetails | null;
     disease_id?: number;
     application_rates: {
       id: number;
@@ -243,6 +257,7 @@ interface PredictionResult {
       verified: boolean;
       product_formulation: string;
       source_url: string;
+      source?: SourceDetails | null;
       disease_id: number;
       measurement_unit_key?: string;
       basis_key?: string;
@@ -255,6 +270,7 @@ interface PredictionResult {
     description: string;
     verified?: boolean;
     source_url?: string | null;
+    source?: SourceDetails | null;
     disease_id?: number;
   }[];
 }
@@ -323,6 +339,7 @@ interface DiseaseOption {
 interface DirectoryDiseaseDetails extends DiseaseOption {
   description: string | null;
   source_url: string | null;
+  source?: SourceDetails | null;
   verified: boolean;
   disease_id: number;
   symptoms: PredictionResult["symptoms"];
@@ -942,6 +959,21 @@ function getLocalizedDisplayName(value: string | undefined, language: Language) 
   }
 
   return normalized;
+}
+
+function SourceCitation({ source, language }: { source?: SourceDetails | null; language: Language }) {
+  if (!source) return null;
+  const tamil = language === "ta";
+  return (
+    <div className="mt-2 rounded-lg bg-green-50 px-3 py-2 text-xs leading-5 text-green-950">
+      <a href={source.url} target="_blank" rel="noreferrer" className="font-semibold underline">
+        {source.title} — {source.publisher}
+      </a>
+      {source.publication_date && <p>{tamil ? "வெளியீட்டு தேதி:" : "Published:"} {source.publication_date}</p>}
+      <p>{tamil ? "அணுகிய தேதி:" : "Accessed:"} {source.accessed_at}</p>
+      <p>{tamil ? "ஆதரிக்கும் தகவல்:" : "Supports:"} {source.supports}</p>
+    </div>
+  );
 }
 
 export default function Home() {
@@ -2673,7 +2705,7 @@ export default function Home() {
                 </div>
 
                 {diseaseInfo.about && <p className="mt-5 leading-7 text-slate-600">{diseaseInfo.about}</p>}
-                {diseaseInfo.about && result.disease.source_url && <a href={result.disease.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-green-800 underline">{t.sourceReference}</a>}
+                {diseaseInfo.about && <SourceCitation source={result.disease.source} language={language} />}
               </div>
 
               <div className="rounded-3xl border border-slate-200 bg-white p-7 shadow-md">
@@ -2693,13 +2725,13 @@ export default function Home() {
                       >
                         <Check size={16} className="mt-1 shrink-0 text-green-600" aria-hidden="true" />
 
-                        <span>
+                        <div>
                           <strong>{symptom.name}</strong>
                           {symptom.description
                             ? ` — ${symptom.description}`
                             : ""}
-                          {symptom.source_url && <> <a href={symptom.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}
-                        </span>
+                          <SourceCitation source={symptom.source} language={language} />
+                        </div>
                       </li>
                     )
                   ) : null}
@@ -2718,13 +2750,13 @@ export default function Home() {
                   {diseaseInfo.causes.length > 0 ? diseaseInfo.causes.map((cause) => (
                     <li key={cause.id} className="flex gap-3 text-slate-600">
                       <span className="mt-1 text-purple-600">•</span>
-                      <span>
+                      <div>
                         <strong>{cause.name}</strong>
                         {cause.description
                           ? ` — ${cause.description}`
                           : ""}
-                        {cause.source_url && <> <a href={cause.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}
-                      </span>
+                        <SourceCitation source={cause.source} language={language} />
+                      </div>
                     </li>
                   )) : null}
                 </ul>
@@ -2763,7 +2795,7 @@ export default function Home() {
                           {treatment.precautions}
                         </p>
                       )}
-                      {treatment.source_url && <a href={treatment.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-green-800 underline">{t.sourceReference}</a>}
+                      <SourceCitation source={treatment.source} language={language} />
 
                       {treatment.application_rates.length > 0 && (
                         <div className="mt-3 rounded-xl bg-orange-50 p-3 text-sm">
@@ -2777,7 +2809,7 @@ export default function Home() {
                                 <p className="mt-1"><strong>{language === "ta" ? "பயன்பாட்டு அளவு:" : "Application rate:"}</strong> {rate.rate ?? "Not specified"} {rate.measurement_unit}{rate.basis ? ` (${rate.basis})` : ""}</p>
                                 {rate.application_method && <p className="mt-1"><strong>{language === "ta" ? "முறை:" : "Method:"}</strong> {rate.application_method}</p>}
                                 {rate.notes ? ` — ${rate.notes}` : ""}
-                                {rate.source_url && <a href={rate.source_url} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-green-800 underline">{t.sourceReference}</a>}
+                                <SourceCitation source={rate.source} language={language} />
                               </li>
                             ))}
                           </ul>
@@ -2806,13 +2838,13 @@ export default function Home() {
                       >
                         <Check size={16} className="mt-1 shrink-0 text-green-600" aria-hidden="true" />
 
-                        <span>
+                        <div>
                           <strong>{item.title}</strong>
                           {item.description
                             ? ` — ${item.description}`
                             : ""}
-                          {item.source_url && <> <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}
-                        </span>
+                          <SourceCitation source={item.source} language={language} />
+                        </div>
                       </li>
                     )
                   ) : null}
@@ -3234,11 +3266,11 @@ export default function Home() {
             {directoryDetailsError && <p role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t.directoryDetailsUnavailable}</p>}
             {directoryDetails && directoryGuidance && (
               <div className="mt-5 space-y-5 text-sm leading-6 text-slate-700">
-                <section><h3 className="font-bold text-slate-900">{t.aboutCondition}</h3><p className="mt-1">{directoryGuidance.about || t.directoryDetailsUnavailable}</p>{directoryGuidance.about && directoryDetails.source_url && <a className="mt-1 inline-block text-green-800 underline" href={directoryDetails.source_url} target="_blank" rel="noreferrer">{t.sourceReference}</a>}</section>
-                <section><h3 className="font-bold text-slate-900">{t.commonSymptoms}</h3>{directoryGuidance.symptoms.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{directoryGuidance.symptoms.map((item) => <li key={item.id}>{item.name}{item.description ? ` — ${item.description}` : ""}{item.source_url && <> <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}</li>)}</ul> : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
-                <section><h3 className="font-bold text-slate-900">{t.possibleCauses}</h3>{directoryGuidance.causes.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{directoryGuidance.causes.map((item) => <li key={item.id}>{item.name}{item.description ? ` — ${item.description}` : ""}{item.source_url && <> <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}</li>)}</ul> : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
-                <section><h3 className="font-bold text-slate-900">{t.treatment}</h3>{directoryGuidance.treatments.length ? directoryGuidance.treatments.map((item) => <div key={item.id} className="mt-1"><p className="font-semibold">{item.name}</p>{item.description && <p>{item.description}</p>}{item.instructions && <p>{item.instructions}</p>}{item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a>}</div>) : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
-                <section><h3 className="font-bold text-slate-900">{t.preventionTips}</h3>{directoryGuidance.prevention.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{directoryGuidance.prevention.map((item) => <li key={item.id}>{item.title}{item.description ? ` — ${item.description}` : ""}{item.source_url && <> <a href={item.source_url} target="_blank" rel="noreferrer" className="text-green-800 underline">{t.sourceReference}</a></>}</li>)}</ul> : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold text-slate-900">{t.aboutCondition}</h3><p className="mt-1">{directoryGuidance.about || t.directoryDetailsUnavailable}</p>{directoryGuidance.about && <SourceCitation source={directoryDetails.source} language={language} />}</section>
+                <section><h3 className="font-bold text-slate-900">{t.commonSymptoms}</h3>{directoryGuidance.symptoms.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{directoryGuidance.symptoms.map((item) => <li key={item.id}>{item.name}{item.description ? ` — ${item.description}` : ""}<SourceCitation source={item.source} language={language} /></li>)}</ul> : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold text-slate-900">{t.possibleCauses}</h3>{directoryGuidance.causes.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{directoryGuidance.causes.map((item) => <li key={item.id}>{item.name}{item.description ? ` — ${item.description}` : ""}<SourceCitation source={item.source} language={language} /></li>)}</ul> : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold text-slate-900">{t.treatment}</h3>{directoryGuidance.treatments.length ? directoryGuidance.treatments.map((item) => <div key={item.id} className="mt-1"><p className="font-semibold">{item.name}</p>{item.description && <p>{item.description}</p>}{item.instructions && <p>{item.instructions}</p>}<SourceCitation source={item.source} language={language} /></div>) : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold text-slate-900">{t.preventionTips}</h3>{directoryGuidance.prevention.length ? <ul className="mt-1 list-disc space-y-1 pl-5">{directoryGuidance.prevention.map((item) => <li key={item.id}>{item.title}{item.description ? ` — ${item.description}` : ""}<SourceCitation source={item.source} language={language} /></li>)}</ul> : <p className="mt-1">{t.directoryDetailsUnavailable}</p>}</section>
               </div>
             )}
           </section>

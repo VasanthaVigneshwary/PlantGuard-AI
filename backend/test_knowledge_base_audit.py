@@ -14,11 +14,11 @@ import audit_knowledge_base  # noqa: E402
 
 
 class KnowledgeBaseAuditTests(unittest.TestCase):
-    def make_connection(self, mapping_details, rate_notes):
+    def make_connection(self, mapping_details, rate_rows):
         connection = Mock()
         cursor = Mock()
         connection.cursor.return_value = cursor
-        cursor.fetchall.side_effect = [mapping_details, [(note,) for note in rate_notes]]
+        cursor.fetchall.side_effect = [mapping_details, rate_rows]
         return connection, cursor
 
     def test_reports_complete_coverage_and_unverified_rate_count_read_only(self):
@@ -28,9 +28,8 @@ class KnowledgeBaseAuditTests(unittest.TestCase):
                 ("Tomato___Early_blight", 1, 1, 3, 2, 1, 1),
             ],
             [
-                "Product/formulation: Example 50% WP; [verified]; "
-                "Source: https://agritech.tnau.ac.in/label",
-                "Source: extension guide",
+                (True, "https://agritech.tnau.ac.in/label", "Product label", "TNAU", "2026-11-29", "Product, crop, disease and exact dose", "verified", "Example 50% WP"),
+                (False, None, None, None, None, None, "unverified", None),
             ],
         )
         with (

@@ -15,7 +15,7 @@ PROJECT_ROOT = BACKEND_DIR.parent
 sys.path.insert(0, str(BACKEND_DIR))
 os.environ.setdefault("DATABASE_URL", "postgresql://test:test@127.0.0.1:1/test")
 
-from main import app  # noqa: E402
+from main import app, get_disease  # noqa: E402
 from routes.plant import localize_disease_payload, lookup_disease_knowledge  # noqa: E402
 from services import database_service  # noqa: E402
 
@@ -435,7 +435,7 @@ class ApplicationRateVerificationTests(unittest.TestCase):
         connection = Mock()
         cursor = Mock()
         connection.cursor.return_value = cursor
-        cursor.fetchone.return_value = (42, "Apple Scab", "Apple", "Description", None, False)
+        cursor.fetchone.return_value = (42, "Apple Scab", "Apple", "Description", None, False, None, None, None, None, None, "unverified")
         cursor.fetchall.side_effect = [
             [],
             [],
@@ -443,11 +443,16 @@ class ApplicationRateVerificationTests(unittest.TestCase):
             [
                 (1, "Scab treatment", "chemical", "description", "instructions", "precautions",
                  10, "spray", "g/acre", 200, "per acre", "Source: https://example.org/label",
-                 "https://agritech.tnau.ac.in/apple/scab", True),
+                 "https://agritech.tnau.ac.in/apple/scab", True,
+                 "Apple disease guide", "Agricultural University", None, "2026-11-29", "Treatment guidance", "verified",
+                 None, False, None, None, None, None, None, "unverified", None),
                 (2, "Verified treatment", "chemical", "description", "instructions", "precautions",
                  11, "spray", "g/acre", 150, "per acre",
                  "Product/formulation: Product 50% WP; [verified]; Source: https://agritech.tnau.ac.in/label",
-                 "https://agritech.tnau.ac.in/apple/scab", True),
+                 "https://agritech.tnau.ac.in/apple/scab", True,
+                 "Apple disease guide", "Agricultural University", None, "2026-11-29", "Treatment guidance", "verified",
+                 "https://agritech.tnau.ac.in/label", True, "Product label", "Tamil Nadu Agricultural University", None,
+                 "2026-11-29", "Product, crop, disease and application rate", "verified", "Product 50% WP"),
             ],
         ]
 
@@ -469,21 +474,25 @@ class ApplicationRateVerificationTests(unittest.TestCase):
                 "prevention": [],
                 "treatments": [
                     (1, "Scab treatment", "chemical", "desc", "instructions", "precautions",
-                     11, "spray", "g/acre", 150, "per acre",
-                     "Product/formulation: Product 50% WP; [verified]; "
-                     "Source: https://agritech.tnau.ac.in/label"),
+                     11, "spray", "g/acre", 150, "per acre", "",
+                     "https://agritech.tnau.ac.in/apple/scab", True,
+                     "Apple disease guide", "Agricultural University", None, "2026-11-29", "Treatment guidance", "verified",
+                     "https://agritech.tnau.ac.in/label", True, "Product label", "Tamil Nadu Agricultural University", None,
+                     "2026-11-29", "Product, crop, disease and application rate", "verified", "Product 50% WP"),
                     (2, "Unverified treatment", "chemical", "desc", "instructions", "precautions",
-                     12, "spray", "g/acre", 999, "per acre",
-                     "[verified]; Source: https://agritech.tnau.ac.in/label"),
+                     12, "spray", "g/acre", 999, "per acre", "",
+                 "https://agritech.tnau.ac.in/apple/scab", True,
+                 "Apple disease guide", "Agricultural University", None, "2026-11-29", "Treatment guidance", "verified",
+                     "https://agritech.tnau.ac.in/label", True, None, None, None, None, None, "unverified", None),
                 ],
             },
         ):
-            response = TestClient(app).get("/api/diseases/42")
+            response = get_disease(42)
 
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["id"], 42)
         rates = [
             rate
-            for treatment in response.json()["treatments"]
+            for treatment in response["treatments"]
             for rate in treatment["application_rates"]
         ]
         self.assertEqual(len(rates), 1)

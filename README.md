@@ -36,7 +36,13 @@ The 38 classes cover Apple, Blueberry, Cherry, Corn (maize), Grape, Orange, Peac
    psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f database\migrations\20261127_anonymous_visitors.sql
    ```
 
-5. Start the API from the repository root:
+5. Before running the source-aware API version, apply the additive guidance-provenance migration. It adds source title, publisher, dates, supported-claim and review-status fields to each guidance fact and rate; existing records remain `unverified`:
+
+   ```powershell
+   psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f database\migrations\20261129_structured_guidance_provenance.sql
+   ```
+
+6. Start the API from the repository root:
 
    ```powershell
    .\.venv\Scripts\python.exe -m uvicorn main:app --app-dir backend --reload

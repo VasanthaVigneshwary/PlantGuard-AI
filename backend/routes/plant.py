@@ -27,7 +27,7 @@ from services.database_service import (
     ensure_anonymous_user,
     find_anonymous_user,
     user_owns_history_image,
-    get_verified_application_rate_metadata,
+    source_details_from_row,
     create_prediction_notification,
 )
 
@@ -602,15 +602,14 @@ async def upload_plant_image(
                     "precautions": row[5],
                     "source_url": row[12] if len(row) > 12 else None,
                     "verified": bool(row[13]) if len(row) > 13 else False,
+                    "source": source_details_from_row(row, (12, 14, 15, 16, 17, 18)),
                     "disease_id": disease_id,
                     "application_rates": []
                 }
 
             if len(row) > 6 and row[6] is not None:
-                verified_metadata = get_verified_application_rate_metadata(
-                    row[11] if len(row) > 11 else None
-                )
-                if verified_metadata is None:
+                rate_source = source_details_from_row(row, (20, 22, 23, 24, 25, 26))
+                if rate_source is None or not row[28]:
                     continue
                 treatments[treatment_id]["application_rates"].append({
                     "id": row[6],
@@ -622,21 +621,22 @@ async def upload_plant_image(
                     "basis_key": row[10] if len(row) > 10 else None,
                     "notes": row[11] if len(row) > 11 else None,
                     "verified": True,
-                    "product_formulation": verified_metadata["product_formulation"],
-                    "source_url": verified_metadata["source_url"],
+                    "product_formulation": row[28],
+                    "source_url": rate_source["url"],
+                    "source": rate_source,
                     "disease_id": disease_id,
                 })
 
         symptoms_list = [
-            {"id": s[0], "name": s[1], "description": s[2], "source_url": s[3] if len(s) > 3 else None, "verified": bool(s[4]) if len(s) > 4 else False, "disease_id": disease_id}
+            {"id": s[0], "name": s[1], "description": s[2], "source_url": s[3] if len(s) > 3 else None, "verified": bool(s[4]) if len(s) > 4 else False, "source": source_details_from_row(s, (3, 5, 6, 7, 8, 9)), "disease_id": disease_id}
             for s in disease_data["symptoms"]
         ]
         causes_list = [
-            {"id": c[0], "name": c[1], "description": c[2], "source_url": c[3] if len(c) > 3 else None, "verified": bool(c[4]) if len(c) > 4 else False, "disease_id": disease_id}
+            {"id": c[0], "name": c[1], "description": c[2], "source_url": c[3] if len(c) > 3 else None, "verified": bool(c[4]) if len(c) > 4 else False, "source": source_details_from_row(c, (3, 5, 6, 7, 8, 9)), "disease_id": disease_id}
             for c in disease_data["causes"]
         ]
         prevention_list = [
-            {"id": p[0], "title": p[1], "description": p[2], "source_url": p[3] if len(p) > 3 else None, "verified": bool(p[4]) if len(p) > 4 else False, "disease_id": disease_id}
+            {"id": p[0], "title": p[1], "description": p[2], "source_url": p[3] if len(p) > 3 else None, "verified": bool(p[4]) if len(p) > 4 else False, "source": source_details_from_row(p, (3, 5, 6, 7, 8, 9)), "disease_id": disease_id}
             for p in disease_data["prevention"]
         ]
     else:
@@ -773,6 +773,7 @@ async def upload_plant_image(
             "description": description,
             "source_url": disease_data["disease"][4] if disease_data and len(disease_data["disease"]) > 4 else None,
             "verified": bool(disease_data["disease"][5]) if disease_data and len(disease_data["disease"]) > 5 else False,
+            "source": source_details_from_row(disease_data["disease"], (4, 6, 7, 8, 9, 10)) if disease_data else None,
             "disease_id": disease_id,
         },
         "symptoms": symptoms_list,

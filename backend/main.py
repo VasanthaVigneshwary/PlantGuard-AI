@@ -9,7 +9,7 @@ from services.database_service import (
     get_all_crops,
     get_all_diseases,
     get_disease_details,
-    get_verified_application_rate_metadata,
+    source_details_from_row,
 )
 from upload_rate_limit import SlidingWindowRateLimiter
 
@@ -153,6 +153,7 @@ def get_diseases():
                 "description": disease[3],
                 "source_url": disease[4],
                 "verified": disease[5],
+                "source": source_details_from_row(disease, (4, 6, 7, 8, 9, 10)),
             }
             for disease in diseases
         ]
@@ -186,14 +187,15 @@ def get_disease(disease_id: int):
                 "precautions": row[5],
                 "source_url": row[12] if len(row) > 12 else None,
                 "verified": bool(row[13]) if len(row) > 13 else False,
+                "source": source_details_from_row(row, (12, 14, 15, 16, 17, 18)),
                 "disease_id": disease[0],
                 "application_rates": []
             }
 
         # Add application rate if one exists
         if row[6] is not None:
-            verified_metadata = get_verified_application_rate_metadata(row[11])
-            if verified_metadata is None:
+            rate_source = source_details_from_row(row, (20, 22, 23, 24, 25, 26))
+            if rate_source is None or not row[28]:
                 continue
             treatments[treatment_id]["application_rates"].append({
                 "id": row[6],
@@ -205,8 +207,9 @@ def get_disease(disease_id: int):
                 "basis_key": row[10],
                 "notes": row[11],
                 "verified": True,
-                "product_formulation": verified_metadata["product_formulation"],
-                "source_url": verified_metadata["source_url"],
+                "product_formulation": row[28],
+                "source_url": rate_source["url"],
+                "source": rate_source,
                 "disease_id": disease[0],
             })
 
@@ -218,6 +221,7 @@ def get_disease(disease_id: int):
         "description": disease[3],
         "source_url": disease[4] if len(disease) > 4 else None,
         "verified": bool(disease[5]) if len(disease) > 5 else False,
+        "source": source_details_from_row(disease, (4, 6, 7, 8, 9, 10)),
 
         "symptoms": [
             {
@@ -226,6 +230,7 @@ def get_disease(disease_id: int):
                 "description": symptom[2],
                 "source_url": symptom[3] if len(symptom) > 3 else None,
                 "verified": bool(symptom[4]) if len(symptom) > 4 else False,
+                "source": source_details_from_row(symptom, (3, 5, 6, 7, 8, 9)),
                 "disease_id": disease[0],
             }
             for symptom in disease_data["symptoms"]
@@ -238,6 +243,7 @@ def get_disease(disease_id: int):
                 "description": cause[2],
                 "source_url": cause[3] if len(cause) > 3 else None,
                 "verified": bool(cause[4]) if len(cause) > 4 else False,
+                "source": source_details_from_row(cause, (3, 5, 6, 7, 8, 9)),
                 "disease_id": disease[0],
             }
             for cause in disease_data["causes"]
@@ -250,6 +256,7 @@ def get_disease(disease_id: int):
                 "description": item[2],
                 "source_url": item[3] if len(item) > 3 else None,
                 "verified": bool(item[4]) if len(item) > 4 else False,
+                "source": source_details_from_row(item, (3, 5, 6, 7, 8, 9)),
                 "disease_id": disease[0],
             }
             for item in disease_data["prevention"]
