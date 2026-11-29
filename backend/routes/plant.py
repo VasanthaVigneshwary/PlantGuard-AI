@@ -3,6 +3,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 import logging
+import math
 import os
 import re
 import io
@@ -28,6 +29,7 @@ from services.database_service import (
     find_anonymous_user,
     user_owns_history_image,
     source_details_from_row,
+    is_verified_guidance_record,
     create_prediction_notification,
 )
 
@@ -810,6 +812,74 @@ async def chat_with_plant_assistant(request: ChatRequest):
         disease_name = disease_context["disease"][1]
         crop_name = disease_context["disease"][2]
 
+    def source_rows(category):
+        if disease_context is None:
+            return []
+        row_specs = {
+            "disease": (
+                [disease_context.get("disease")],
+                (5, 4, 6, 7, 9, 10, 11),
+                (4, 6, 7, 8, 9, 10),
+            ),
+            "symptoms": (
+                disease_context.get("symptoms", []),
+                (4, 3, 5, 6, 8, 9, 10),
+                (3, 5, 6, 7, 8, 9),
+            ),
+            "causes": (
+                disease_context.get("causes", []),
+                (4, 3, 5, 6, 8, 9, 10),
+                (3, 5, 6, 7, 8, 9),
+            ),
+            "prevention": (
+                disease_context.get("prevention", []),
+                (4, 3, 5, 6, 8, 9, 10),
+                (3, 5, 6, 7, 8, 9),
+            ),
+            "treatments": (
+                disease_context.get("treatments", []),
+                (13, 12, 14, 15, 17, 18, 19),
+                (12, 14, 15, 16, 17, 18),
+            ),
+        }
+        rows, verification_indices, source_indices = row_specs[category]
+        sources = []
+        for row in rows:
+            if row is None:
+                continue
+            try:
+                if not is_verified_guidance_record(*[row[index] for index in verification_indices]):
+                    continue
+                source = source_details_from_row(row, source_indices)
+            except (IndexError, TypeError):
+                continue
+            if source:
+                sources.append(source)
+        return sources
+
+    def chat_payload(response, categories=(), extra_sources=()):
+        sources = []
+        seen_sources = set()
+        for category in categories:
+            for source in source_rows(category):
+                key = (source["url"], source["title"], source["supports"])
+                if key not in seen_sources:
+                    seen_sources.add(key)
+                    sources.append(source)
+        for source in extra_sources:
+            if not source:
+                continue
+            key = (source["url"], source["title"], source["supports"])
+            if key not in seen_sources:
+                seen_sources.add(key)
+                sources.append(source)
+        return {
+            "response": response,
+            "context_used": context_used,
+            "disease": disease_name,
+            "sources": sources,
+        }
+
     def clean_label(value):
         return value.strip() if value else "Unknown"
 
@@ -862,7 +932,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = "தற்போது எந்த நோய் சூழலும் என்னிடம் இல்லை. ஒரு தாவரப் படத்தை பதிவேற்றி அல்லது நோயின் பெயரை குறிப்பிடவும், இதை Plant Guard அறிவு தளத்தில் தேடிப்பெற முடியும்."
             else:
                 response = "I do not have a current detected disease in context. Please upload a plant image or specify the disease name so I can look it up in the Plant Guard knowledge base."
-        return {"response": response, "context_used": context_used, "disease": disease_name}
+        return chat_payload(response, ("disease",) if disease_context is not None else ())
 
     if any(keyword in lower_message for keyword in symptom_keywords):
         if disease_context is None:
@@ -870,7 +940,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = "தற்போது எந்த நோய் சூழலும் இல்லை. படம் பதிவேற்றவும் அல்லது நோயை குறிப்பிடவும், அறிவு தளத்தில் அறிகுறிகளைத் தேடலாம்."
             else:
                 response = "I do not have a current disease in context. Upload an image or specify the disease to look up the known symptoms in the database."
-            return {"response": response, "context_used": False, "disease": None}
+            return chat_payload(response)
 
         symptoms = disease_context["symptoms"]
         if not symptoms:
@@ -884,7 +954,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = f"{disease_name} நோயின் அறிகுறிகள்: {symptom_list}."
             else:
                 response = f"For {disease_name}, the known symptoms include: {symptom_list}."
-        return {"response": response, "context_used": True, "disease": disease_name}
+        return chat_payload(response, ("symptoms",))
 
     if any(keyword in lower_message for keyword in cause_keywords):
         if disease_context is None:
@@ -892,7 +962,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = "தற்போது எந்த நோய் சூழலும் இல்லை. படம் பதிவேற்றவும் அல்லது நோயை குறிப்பிடவும், காரணங்களை சரிபார்க்கலாம்."
             else:
                 response = "I do not have a current disease in context. Upload an image or specify the disease to check the known causes in the database."
-            return {"response": response, "context_used": False, "disease": None}
+            return chat_payload(response)
 
         causes = disease_context["causes"]
         if not causes:
@@ -906,7 +976,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = f"{disease_name} நோய்க்கான காரணங்கள்: {cause_list}."
             else:
                 response = f"The known causes for {disease_name} include: {cause_list}."
-        return {"response": response, "context_used": True, "disease": disease_name}
+        return chat_payload(response, ("causes",))
 
     if any(keyword in lower_message for keyword in acreage_keywords):
         if disease_context is None:
@@ -914,42 +984,45 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = "ஏக்கர் அடிப்படையில் சிகிச்சை அளவை கணக்கிடுவதற்கு தற்போதைய நோய் சூழல் தேவை. படத்தை பதிவேற்றவும் அல்லது நோயை குறிப்பிடவும்."
             else:
                 response = "I need the current disease context to calculate acreage-based treatment requirements from the database. Please upload a plant image or specify the disease."
-            return {"response": response, "context_used": False, "disease": None}
+            return chat_payload(response)
 
         acreage_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:acre|acres|ஏக்கர்|ஏக்கர்களில்|ஏக்கருக்கு)", lower_message)
         acreage = float(acreage_match.group(1)) if acreage_match else None
 
-        if acreage is None:
+        if acreage is None or not math.isfinite(acreage) or acreage <= 0:
             if language == "ta":
                 response = "ஏக்கர் எண்ணை குறிப்பிடும்போது நான் சிகிச்சை அளவை கணக்கிட முடியும். உதாரணம்: '2 ஏக்கருக்கு எவ்வளவு மருந்து வேண்டும்?'"
             else:
                 response = "I can calculate acreage-based treatment needs when you specify the affected area in acres. For example: 'How much treatment do I need for 2 acres?'."
-            return {"response": response, "context_used": True, "disease": disease_name}
+            return chat_payload(response)
 
         area_rates = []
         for row in disease_context["treatments"]:
-            if len(row) <= 6 or row[6] is None:
+            if len(row) <= 28 or row[6] is None:
                 continue
-            rate_data = {
-                "id": row[6],
-                "application_method": row[7] if len(row) > 7 else None,
-                "measurement_unit": row[8] if len(row) > 8 else None,
-                "rate": float(row[9]) if len(row) > 9 and row[9] is not None else None,
-                "basis": row[10] if len(row) > 10 else None,
-                "notes": row[11] if len(row) > 11 else None,
-            }
-            if rate_data["rate"] is None:
+            if not is_verified_guidance_record(
+                row[21], row[20], row[22], row[23], row[25], row[26], row[27]
+            ) or not isinstance(row[28], str) or not row[28].strip():
                 continue
-            unit = (rate_data["measurement_unit"] or "").strip()
-            basis = (rate_data["basis"] or "").lower()
-            unit_lower = unit.lower()
-            if "acre" in basis or "/acre" in unit_lower or " per acre" in unit_lower or "acre" in unit_lower:
+            try:
+                rate = float(row[9])
+            except (TypeError, ValueError, OverflowError):
+                continue
+            unit = str(row[8] or "").strip()
+            basis = str(row[10] or "").strip().lower()
+            if not math.isfinite(rate) or rate <= 0 or basis != "per acre":
+                continue
+            if re.fullmatch(r"(?:g|kg|ml|l)\s*/\s*acre", unit, flags=re.IGNORECASE):
+                rate_source = source_details_from_row(row, (20, 22, 23, 24, 25, 26))
+                if not rate_source:
+                    continue
                 area_rates.append({
-                    "product": row[1],
-                    "rate": float(rate_data["rate"]),
+                    "product": row[28].strip(),
+                    "rate": rate,
                     "unit": unit,
-                    "method": rate_data["application_method"],
-                    "basis": rate_data["basis"],
+                    "method": row[7],
+                    "basis": row[10],
+                    "source": rate_source,
                 })
 
         if not area_rates:
@@ -957,10 +1030,16 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = f"தற்போதைய அறிவு தளத்தில் {disease_name} நோய்க்கான ஏக்கர் அடிப்படையிலான பயன்பாட்டு வீதம் கிடைக்கவில்லை. நான் யூகிக்க மாட்டேன்; தற்போதைய தயாரிப்பு லேபிள் மற்றும் விவசாய வழிகாட்டல்களை சரிபார்க்கவும்."
             else:
                 response = f"The current knowledge base does not include a usable acreage-based application rate for {disease_name}. I should not guess a rate. Please verify the current product label and applicable agricultural guidance."
-            return {"response": response, "context_used": True, "disease": disease_name}
+            return chat_payload(response)
 
         selected = area_rates[0]
         total_required = acreage * float(selected["rate"])
+        if not math.isfinite(total_required):
+            if language == "ta":
+                response = "கணக்கிடப்பட்ட பரப்பளவு மிகப் பெரியதாக உள்ளது. சரியான ஏக்கர் எண்ணை உள்ளிட்டு மீண்டும் முயற்சிக்கவும்."
+            else:
+                response = "That area is too large to calculate safely. Please enter a valid acreage value and try again."
+            return chat_payload(response)
         if language == "ta":
             response = (
                 f"தற்போதைய தரவுத்தள வீதத்தின்படி {selected['product']} தயாரிப்புக்கு {selected['rate']} {selected['unit']} ஒரு ஏக்கருக்கு வீதம் உள்ளது. "
@@ -973,7 +1052,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 f"For {acreage} acres, the estimated total is {total_required:.2f} {selected['unit']}. "
                 f"Always verify the current product label and local agricultural guidance before applying the treatment."
             )
-        return {"response": response, "context_used": True, "disease": disease_name}
+        return chat_payload(response, extra_sources=(selected["source"],))
 
     if any(keyword in lower_message for keyword in treatment_keywords):
         if disease_context is None:
@@ -981,7 +1060,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = "தற்போது எந்த நோய் சூழலும் இல்லை. படம் பதிவேற்றவும் அல்லது நோயை குறிப்பிடவும், விவசாய அறிவு தளத்திலிருந்து சிகிச்சை வழிகாட்டலை பெறலாம்."
             else:
                 response = "I do not have a current disease in context. Upload an image or specify the disease to get treatment guidance from the agricultural knowledge base."
-            return {"response": response, "context_used": False, "disease": None}
+            return chat_payload(response)
 
         treatments = disease_context["treatments"]
         if not treatments:
@@ -995,7 +1074,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = f"{disease_name} நோய்க்கான சிகிச்சை விருப்பங்கள்: {treatment_names}. தற்போதைய அறிவு தளத்தைப் பயன்படுத்தி பொருள் லேபிள் மற்றும் வழிகாட்டல்களைப் பின்பற்றவும்."
             else:
                 response = f"Treatment options for {disease_name} include: {treatment_names}. Use the disease-specific treatment guidance and product label instructions from the current knowledge base."
-        return {"response": response, "context_used": True, "disease": disease_name}
+        return chat_payload(response, ("treatments",))
 
     if any(keyword in lower_message for keyword in prevention_keywords):
         if disease_context is None:
@@ -1003,7 +1082,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = "தற்போது எந்த நோய் சூழலும் இல்லை. படம் பதிவேற்றவும் அல்லது நோயை குறிப்பிடவும், தடுப்பு வழிமுறைகளை தரவுத்தளத்தில் பார்க்கலாம்."
             else:
                 response = "I do not have a current disease in context. Upload an image or specify the disease to look up prevention guidance from the database."
-            return {"response": response, "context_used": False, "disease": None}
+            return chat_payload(response)
 
         prevention = disease_context["prevention"]
         if not prevention:
@@ -1017,7 +1096,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = f"{disease_name} நோய்க்கான தடுப்பு வழிமுறைகள்: {prevention_lines}."
             else:
                 response = f"Prevention guidance for {disease_name} includes: {prevention_lines}."
-        return {"response": response, "context_used": True, "disease": disease_name}
+        return chat_payload(response, ("prevention",))
 
     if any(keyword in lower_message for keyword in reliability_keywords):
         confidence_value = request.confidence
@@ -1035,7 +1114,7 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = "AI கணிப்பு ஒரு பட அடிப்படையிலான மாதிரி மதிப்பீடு மட்டுமே; இது உறுதியான நோய் கண்டறிதல் அல்ல. புல அவதானிப்பு மற்றும் நிபுணர் வழிகாட்டலுடன் சேர்த்து பயன்படுத்துவது சிறந்தது."
             else:
                 response = "The AI prediction is an image-based model estimate and should not be treated as a guaranteed diagnosis. It is best used as a support tool alongside field observation and expert guidance."
-        return {"response": response, "context_used": context_used, "disease": disease_name}
+        return chat_payload(response, ("disease",) if disease_context is not None else ())
 
     if disease_context is not None:
         base_context = (
@@ -1072,10 +1151,10 @@ async def chat_with_plant_assistant(request: ChatRequest):
                 response = f"{base_context}அறிகுறிகள், காரணங்கள், சிகிச்சை, தடுப்பு மற்றும் ஏக்கர் அடிப்படையிலான சிகிச்சை பற்றிய கேள்விகளுக்கு நான் உதவ முடியும்."
             else:
                 response = f"{base_context}I can help with symptoms, causes, treatments, prevention, and acreage-based treatment questions for the current disease."
-        return {"response": response, "context_used": True, "disease": disease_name}
+        return chat_payload(response, ("disease", "symptoms", "causes", "treatments", "prevention"))
 
     if language == "ta":
         response = "நான் தற்போது Plant Guard AI விவசாய அறிவு தளத்தில் கவனம் செலுத்துகிறேன். ஒரு தாவரப் படத்தை பதிவேற்றவும் அல்லது பயிர் மற்றும் நோயின் பெயரை சொல்லவும், தரவுத்தளத்திலிருந்து அடிப்படையான பதிலை நான் வழங்குவேன்."
     else:
         response = "I currently focus on the Plant Guard AI agriculture knowledge base. Please upload a plant image or tell me the crop and disease name so I can provide a grounded answer from the database."
-    return {"response": response, "context_used": False, "disease": None}
+    return chat_payload(response)

@@ -57,6 +57,73 @@ class PlantApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("Plant Guard AI", response.json()["message"])
 
+    def test_chat_returns_claim_specific_verified_source_citations(self):
+        verified_source = (
+            "https://agritech.tnau.ac.in/crop_protection/tomato_diseases.html",
+            True,
+            "Tomato disease management",
+            "Tamil Nadu Agricultural University",
+            None,
+            "2026-11-29",
+            "Symptoms of Tomato Early Blight",
+            "verified",
+        )
+        disease = (1, "Tomato Early Blight", "Tomato", "Description", *verified_source[:1], True, *verified_source[2:])
+        symptom = (2, "Leaf spots", "Dark spots on older leaves", *verified_source)
+        knowledge = {
+            "disease": disease,
+            "symptoms": [symptom],
+            "causes": [],
+            "treatments": [],
+            "prevention": [],
+        }
+
+        with patch("routes.plant.get_disease_details", return_value=knowledge):
+            response = self.client.post("/api/chat", json={
+                "message": "What are the symptoms?",
+                "disease_id": 1,
+                "language": "en",
+            })
+
+        self.assertEqual(response.status_code, 200)
+        sources = response.json()["sources"]
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0]["title"], "Tomato disease management")
+        self.assertEqual(sources[0]["supports"], "Symptoms of Tomato Early Blight")
+
+    def test_chat_does_not_calculate_from_unverified_application_rate(self):
+        disease = (1, "Tomato Early Blight", "Tomato", "Description", None, False, None, None, None, None, None, None)
+        treatment = (
+            3, "Example product", "chemical", "Guidance", "Follow label", "Precautions",
+            4, "Foliar spray", "kg/acre", 1.5, "per acre", None,
+            "https://agritech.tnau.ac.in/treatment.html", True,
+            "Treatment guidance", "Tamil Nadu Agricultural University", None, "2026-11-29",
+            "Treatment information", "verified",
+            "https://agritech.tnau.ac.in/rate.html", False,
+            "Application rate", "Tamil Nadu Agricultural University", None, "2026-11-29",
+            "Rate information", "unverified", "Example 75 WP",
+        )
+        knowledge = {
+            "disease": disease,
+            "symptoms": [],
+            "causes": [],
+            "treatments": [treatment],
+            "prevention": [],
+        }
+
+        with patch("routes.plant.get_disease_details", return_value=knowledge):
+            response = self.client.post("/api/chat", json={
+                "message": "How much treatment for 2 acres?",
+                "disease_id": 1,
+                "language": "en",
+            })
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertIn("does not include a usable acreage-based application rate", payload["response"])
+        self.assertNotIn("1.5", payload["response"])
+        self.assertEqual(payload["sources"], [])
+
     def test_cors_allows_local_frontend_and_rejects_arbitrary_vercel_origin(self):
         allowed = self.client.options(
             "/api/upload",

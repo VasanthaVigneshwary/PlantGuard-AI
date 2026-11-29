@@ -166,6 +166,37 @@ interface SourceDetails {
   verification_status: "verified";
 }
 
+interface ChatMessage {
+  sender: "bot" | "user";
+  text: string;
+  createdAt?: number;
+  sources?: SourceDetails[];
+}
+
+function isTrustedChatSource(value: unknown): value is SourceDetails {
+  if (!value || typeof value !== "object") return false;
+  const source = value as Partial<SourceDetails>;
+  if (
+    typeof source.title !== "string" || !source.title.trim() ||
+    typeof source.publisher !== "string" || !source.publisher.trim() ||
+    typeof source.accessed_at !== "string" || !source.accessed_at.trim() ||
+    typeof source.supports !== "string" || !source.supports.trim() ||
+    source.verification_status !== "verified" ||
+    !(source.publication_date === null || typeof source.publication_date === "string")
+  ) return false;
+
+  try {
+    const parsed = new URL(source.url || "");
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+    const trustedHost = host === "fao.org" || host.endsWith(".fao.org") ||
+      host.endsWith(".gov") || host.endsWith(".gov.in") ||
+      host.endsWith(".edu") || host.endsWith(".ac.in");
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password && trustedHost;
+  } catch {
+    return false;
+  }
+}
+
 interface PredictionResult {
   message?: string;
   filename?: string;
@@ -1056,9 +1087,7 @@ export default function Home() {
       return "en";
     }
   });
-  const [messages, setMessages] = useState<
-    { sender: "bot" | "user"; text: string; createdAt?: number }[]
-  >([
+  const [messages, setMessages] = useState<ChatMessage[]>([
     {
       sender: "bot",
       text: translations.en.welcomeBot,
@@ -1135,14 +1164,19 @@ export default function Home() {
       Promise.resolve().then(() => setChatStorageReady(true));
       return;
     }
-    let restoredMessages: { sender: "bot" | "user"; text: string; createdAt?: number }[] = [];
+    let restoredMessages: ChatMessage[] = [];
     try {
       const stored = localStorage.getItem(`plant-guard-chat-v1:${anonymousUserId}`);
       const parsed: unknown = stored ? JSON.parse(stored) : null;
       if (Array.isArray(parsed)) {
-        restoredMessages = parsed.filter((item): item is { sender: "bot" | "user"; text: string; createdAt?: number } => (
+        restoredMessages = parsed.filter((item): item is ChatMessage => (
           item && (item.sender === "bot" || item.sender === "user") && typeof item.text === "string"
-        )).slice(-100);
+        )).map((item) => ({
+          sender: item.sender,
+          text: item.text,
+          ...(typeof item.createdAt === "number" && Number.isFinite(item.createdAt) ? { createdAt: item.createdAt } : {}),
+          ...(Array.isArray(item.sources) ? { sources: item.sources.filter(isTrustedChatSource) } : {}),
+        })).slice(-100);
       }
     } catch {
       // Local chat history is optional and may be unavailable or malformed.
@@ -1940,6 +1974,7 @@ export default function Home() {
             sender: "bot",
             text: data.response || "I could not return a response.",
             createdAt: currentTimestamp(),
+            sources: Array.isArray(data.sources) ? data.sources.filter(isTrustedChatSource) : [],
           };
         }
 
@@ -3881,6 +3916,7 @@ export default function Home() {
                   }`}
                 >
                   {message.sender === "bot" && message.text === t.chatThinking ? <span className="inline-flex items-center gap-2"><LoaderCircle size={15} className="animate-spin" aria-hidden="true" />{message.text}</span> : message.text}
+                  {message.sender === "bot" && message.sources?.map((source, sourceIndex) => <SourceCitation key={`${source.url}-${sourceIndex}`} source={source} language={language} />)}
                   {message.createdAt && <time className={`mt-1 block text-[10px] ${message.sender === "user" ? "text-green-100" : "text-slate-400"}`} dateTime={new Date(message.createdAt).toISOString()}>{new Date(message.createdAt).toLocaleTimeString(language === "ta" ? "ta-IN" : "en-IN", { hour: "numeric", minute: "2-digit" })}</time>}
                 </div>
 
