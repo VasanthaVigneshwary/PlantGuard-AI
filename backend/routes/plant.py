@@ -3,6 +3,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 import logging
+import os
 import re
 import io
 import tempfile
@@ -11,7 +12,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 from pathlib import Path
 from PIL import Image, ImageOps, ImageStat
-from ml.predict import ImageQualityError, predict_disease
+from ml.predict import ImageQualityError, get_supported_crops, predict_disease
 from services.database_service import (
     get_disease_details_by_prediction,
     get_disease_details,
@@ -35,20 +36,37 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
+@router.get("/supported-crops")
+def get_supported_prediction_crops():
+    return {"crops": get_supported_crops()}
+
+
 def resolve_anonymous_user_id(value: str | None, create: bool = False) -> int | None:
     if value is None:
         raise HTTPException(status_code=428, detail="Anonymous session ID is required for personal data.")
+    value = validate_anonymous_session_id(value)
+    try:
+        return ensure_anonymous_user(value) if create else find_anonymous_user(value)
+    except Exception as exc:
+        logger.exception("Anonymous session could not be initialized")
+        raise HTTPException(status_code=503, detail="Anonymous session storage is unavailable.") from exc
+
+
+def validate_anonymous_session_id(value: str | None) -> str | None:
+    if value is None:
+        return None
     try:
         parsed = UUID(value)
     except (ValueError, AttributeError):
         raise HTTPException(status_code=400, detail="Anonymous session ID must be a valid UUID.")
     if parsed.version != 4 or str(parsed) != value.lower():
         raise HTTPException(status_code=400, detail="Anonymous session ID must be a canonical UUID v4.")
-    try:
-        return ensure_anonymous_user(str(parsed)) if create else find_anonymous_user(str(parsed))
-    except Exception as exc:
-        logger.exception("Anonymous session could not be initialized")
-        raise HTTPException(status_code=503, detail="Anonymous session storage is unavailable.") from exc
+    return str(parsed)
+
+
+def get_history_upload_folder() -> Path:
+    configured = os.getenv("PLANT_GUARD_UPLOAD_DIR")
+    return Path(configured).expanduser().resolve() if configured else Path(__file__).resolve().parents[1] / "uploads"
 
 
 class ChatRequest(BaseModel):
@@ -74,13 +92,23 @@ def normalize_language(value: str | None) -> str:
     return "en"
 
 
-def lookup_disease_knowledge(prediction: str):
+def lookup_disease_knowledge(prediction: str, expected_crop: str | None = None):
     """Return optional knowledge without making a database outage fail inference."""
     try:
         disease_data = get_disease_details_by_prediction(prediction)
     except Exception:
         logger.exception("Plant disease knowledge lookup failed")
         return None, "unavailable"
+    if disease_data is not None and expected_crop:
+        model_crop = " ".join(expected_crop.replace("_", " ").casefold().split())
+        database_crop = " ".join(str(disease_data["disease"][2]).replace("_", " ").casefold().split())
+        crop_aliases = {
+            "corn maize": "corn", "corn (maize)": "corn",
+            "cherry including sour": "cherry", "cherry (including sour)": "cherry",
+        }
+        if crop_aliases.get(model_crop, model_crop) != crop_aliases.get(database_crop, database_crop):
+            logger.error("Knowledge lookup returned crop mismatch: expected %s, got %s", expected_crop, disease_data["disease"][2])
+            return None, "crop_mismatch"
     return disease_data, "available" if disease_data is not None else "no_verified_record"
 
 
@@ -399,9 +427,9 @@ def delete_history_endpoint(prediction_id: int, anonymous_user_id: str | None = 
     deleted, image_url = delete_prediction_history(prediction_id, user_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Prediction record not found.")
-    match = re.fullmatch(r"/api/history/images/([0-9a-f]{32}\.(?:jpg|png|webp))", image_url)
+    match = re.fullmatch(r"/api/history/images/([0-9a-f]{32}\.(?:jpg|png|webp))", image_url) if isinstance(image_url, str) else None
     if match:
-        image_path = Path(__file__).resolve().parents[1] / "uploads" / match.group(1)
+        image_path = get_history_upload_folder() / match.group(1)
         try:
             image_path.unlink(missing_ok=True)
         except OSError:
@@ -410,17 +438,17 @@ def delete_history_endpoint(prediction_id: int, anonymous_user_id: str | None = 
 
 
 @router.get("/history/images/{filename}")
-def get_history_image(filename: str, anonymous_id: str = Query(...)):
+def get_history_image(filename: str, anonymous_user_id: str | None = Header(None, alias="X-Anonymous-User-ID")):
     """Serve an image saved with a prediction history record."""
     if not re.fullmatch(r"[0-9a-f]{32}\.(jpg|png|webp)", filename):
         raise HTTPException(status_code=404, detail="Image not found")
 
-    user_id = resolve_anonymous_user_id(anonymous_id)
+    user_id = resolve_anonymous_user_id(anonymous_user_id)
     if user_id is None:
         raise HTTPException(status_code=404, detail="Image not found")
     if not user_owns_history_image(f"/api/history/images/{filename}", user_id):
         raise HTTPException(status_code=404, detail="Image not found")
-    image_path = Path(__file__).resolve().parents[1] / "uploads" / filename
+    image_path = get_history_upload_folder() / filename
     if not image_path.is_file():
         raise HTTPException(status_code=404, detail="Image not found")
 
@@ -440,16 +468,12 @@ def get_history_image(filename: str, anonymous_id: str = Query(...)):
 async def upload_plant_image(
     file: UploadFile = File(...),
     language: str | None = Form("en"),
+    crop: str | None = Form(None),
     anonymous_user_id: str | None = Header(None, alias="X-Anonymous-User-ID"),
 ):
     user_id = None
     if anonymous_user_id is not None:
-        try:
-            user_id = resolve_anonymous_user_id(anonymous_user_id, create=True)
-        except HTTPException as exc:
-            if exc.status_code != 503:
-                raise
-            logger.warning("Prediction will continue without history because anonymous storage is unavailable")
+        anonymous_user_id = validate_anonymous_session_id(anonymous_user_id)
     # Read at most the limit plus one byte so a large request is not loaded whole.
     max_upload_bytes = 10 * 1024 * 1024
     contents = await file.read(max_upload_bytes + 1)
@@ -511,7 +535,7 @@ async def upload_plant_image(
         )
 
     # 2. Use a generated temporary name and always remove the upload after inference.
-    upload_folder = Path(__file__).resolve().parents[1] / "uploads"
+    upload_folder = get_history_upload_folder()
     upload_folder.mkdir(parents=True, exist_ok=True)
     file_path = None
 
@@ -522,7 +546,15 @@ async def upload_plant_image(
             file_path = Path(buffer.name)
             buffer.write(contents)
 
-        result = await run_in_threadpool(predict_disease, file_path, top_k=3)
+        if crop and crop.strip():
+            supported_crops = {item["name"].casefold() for item in get_supported_crops()}
+            if crop.strip().casefold() not in supported_crops:
+                raise HTTPException(status_code=400, detail="Selected crop is not supported by this model.")
+            result = await run_in_threadpool(predict_disease, file_path, top_k=3, crop=crop.strip())
+        else:
+            result = await run_in_threadpool(predict_disease, file_path, top_k=3)
+    except HTTPException:
+        raise
     except ImageQualityError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
@@ -538,9 +570,17 @@ async def upload_plant_image(
             except OSError:
                 logger.warning("Could not remove temporary plant image")
 
+    if anonymous_user_id is not None:
+        try:
+            user_id = resolve_anonymous_user_id(anonymous_user_id, create=True)
+        except HTTPException as exc:
+            if exc.status_code != 503:
+                raise
+            logger.warning("Prediction will continue without history because anonymous storage is unavailable")
+
     # 4. Lookup database record for the predicted class
     # The classifier result is still useful when this optional lookup is down.
-    disease_data, knowledge_lookup_status = lookup_disease_knowledge(result["disease"])
+    disease_data, knowledge_lookup_status = lookup_disease_knowledge(result["disease"], result.get("crop"))
 
     if disease_data is not None:
         disease = disease_data["disease"]
@@ -685,6 +725,11 @@ async def upload_plant_image(
         },
         "confidence_analysis": {
             "confidence_score": float(result["confidence"]) / 100.0,
+            "score_type": result.get("score_type", "uncalibrated_model_score"),
+            "selected_crop_model_score": result.get("selected_crop_model_score"),
+            "selected_crop_model_mass": result.get("selected_crop_model_mass"),
+            "candidate_score": result.get("candidate_score"),
+            "candidate_score_type": result.get("candidate_score_type", "uncalibrated_model_score"),
             "confidence_tier": result.get("confidence_tier"),
             "top1_top2_margin": result.get("confidence_margin"),
             "ood_flag": result.get("ood_flag", False),
@@ -696,8 +741,12 @@ async def upload_plant_image(
         },
         "confidence": result["confidence"],
         "score": result["confidence"],
-        "score_type": "uncalibrated_model_score",
-        "score_label": "Uncalibrated model score (%)",
+        "score_type": result.get("score_type", "uncalibrated_model_score"),
+        "score_label": "Uncalibrated original model score for selected crop (%)" if result.get("crop_masked") else "Uncalibrated model score (%)",
+        "candidate_score": result.get("candidate_score"),
+        "candidate_score_type": result.get("candidate_score_type", "uncalibrated_model_score"),
+        "selected_crop": result.get("selected_crop"),
+        "crop_masked": bool(result.get("crop_masked", False)),
         "status": result["status"],
         "uncertainty_warning": result.get("uncertainty_warning"),
         "is_healthy": result.get("is_healthy", False),

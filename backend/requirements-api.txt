@@ -1,0 +1,11 @@
+# Minimal runtime dependencies for the FastAPI + ONNX production service.
+# TensorFlow/Keras and dataset tooling remain in requirements.txt for legacy
+# and offline ML work; the deployed API does not import them.
+fastapi==0.141.1
+numpy==2.5.2
+onnxruntime==1.31.0
+Pillow==12.3.0
+psycopg2-binary==2.9.13
+python-dotenv==1.0.1
+python-multipart==0.0.32
+uvicorn==0.52.3

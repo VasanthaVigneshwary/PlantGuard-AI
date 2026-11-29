@@ -1,6 +1,7 @@
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from routes.plant import router as plant_router
 from database import get_connection
@@ -10,8 +11,39 @@ from services.database_service import (
     get_disease_details,
     get_verified_application_rate_metadata,
 )
+from upload_rate_limit import SlidingWindowRateLimiter
 
 app = FastAPI(title="Plant Guard AI API", version="2.0.0")
+upload_limit = SlidingWindowRateLimiter(
+    limit=int(os.getenv("UPLOAD_RATE_LIMIT_PER_MINUTE", "30")),
+    window_seconds=60,
+)
+MAX_UPLOAD_REQUEST_BYTES = 10 * 1024 * 1024 + 256 * 1024
+
+
+@app.middleware("http")
+async def protect_image_uploads(request: Request, call_next):
+    if request.method == "POST" and request.url.path == "/api/upload":
+        raw_length = request.headers.get("content-length")
+        if raw_length is not None:
+            try:
+                content_length = int(raw_length)
+            except ValueError:
+                return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
+            if content_length < 0 or content_length > MAX_UPLOAD_REQUEST_BYTES:
+                return JSONResponse(status_code=413, content={"detail": "Upload request is too large."})
+
+        # Do not trust X-Forwarded-For here: only use the address supplied by
+        # the ASGI server, avoiding trivial client-side header spoofing.
+        client_key = request.client.host if request.client else "unknown-client"
+        allowed, retry_after = upload_limit.check(client_key)
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many image uploads. Please wait before trying again."},
+                headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
+            )
+    return await call_next(request)
 
 
 # --------------------------------------------------

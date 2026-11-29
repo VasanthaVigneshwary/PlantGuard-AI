@@ -57,6 +57,80 @@ const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 const currentTimestamp = () => Date.now();
 const THEME_EVENT = "plant-guard-theme-change";
 
+function PrivateHistoryImage({
+  imagePath,
+  anonymousUserId,
+  alt,
+  width,
+  height,
+  className,
+}: {
+  imagePath: string;
+  anonymousUserId: string | null;
+  alt: string;
+  width: number;
+  height: number;
+  className?: string;
+}) {
+  const [loadedImage, setLoadedImage] = useState<{ key: string; url: string } | null>(null);
+  const [visible, setVisible] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const imageKey = `${anonymousUserId ?? ""}:${imagePath}`;
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "160px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible || !anonymousUserId || !imagePath) return;
+    let active = true;
+    let createdUrl: string | null = null;
+    const normalizedPath = imagePath.startsWith("/") ? imagePath : `/${imagePath}`;
+    fetch(`${API_BASE_URL}${normalizedPath}`, {
+      headers: { "X-Anonymous-User-ID": anonymousUserId },
+      credentials: "omit",
+      cache: "no-store",
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error("History image unavailable");
+        return response.blob();
+      })
+      .then((blob) => {
+        if (!active) return;
+        createdUrl = URL.createObjectURL(blob);
+        setLoadedImage({ key: imageKey, url: createdUrl });
+      })
+      .catch(() => {
+        if (active) setLoadedImage((current) => current?.key === imageKey ? null : current);
+      });
+
+    return () => {
+      active = false;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [anonymousUserId, imageKey, imagePath, visible]);
+
+  const objectUrl = loadedImage?.key === imageKey ? loadedImage.url : null;
+
+  return objectUrl ? (
+    <Image src={objectUrl} alt={alt} width={width} height={height} unoptimized className={className} />
+  ) : (
+    <div ref={containerRef} className={className} role="img" aria-label={alt} />
+  );
+}
+
 function subscribeToTheme(onChange: () => void) {
   window.addEventListener(THEME_EVENT, onChange);
   window.addEventListener("storage", onChange);
@@ -96,6 +170,7 @@ interface PredictionResult {
     display_name?: string;
     confidence: number;
     score?: number;
+    global_model_score?: number;
   }[];
   status?: string;
   uncertainty_warning?: string | null;
@@ -113,6 +188,16 @@ interface PredictionResult {
   history_saved?: boolean;
   history_warning?: string | null;
   knowledge_status?: "available" | "unavailable" | "no_verified_record";
+  selected_crop?: string | null;
+  crop_masked?: boolean;
+  score_type?: string;
+  candidate_score?: number;
+  candidate_score_type?: string;
+  confidence_analysis?: {
+    selected_crop_model_score?: number | null;
+    selected_crop_model_mass?: number | null;
+    candidate_score?: number | null;
+  };
   disease: {
     id: number | null;
     name: string;
@@ -224,6 +309,11 @@ interface CropOption {
   scientific_name?: string | null;
 }
 
+interface PredictionCropOption {
+  name: string;
+  class_count: number;
+}
+
 interface DiseaseOption {
   id: number;
   name: string;
@@ -333,6 +423,11 @@ const translations: Record<Language, Record<string, string>> = {
     faqPhotoQuestion: "What kind of image should I use?",
     faqPhotoAnswer: "Use a clear, well-lit photo with a single leaf in focus. The supported model classes do not cover every plant or disease.",
     uploadLabel: "Upload leaf image",
+    predictionCropLabel: "Crop (optional)",
+    predictionCropAuto: "Let the model choose",
+    predictionCropHelp: "Selecting a crop restricts candidates to that crop. Choose it only if you know the plant; a wrong choice can hide the correct class.",
+    cropConditionalScoreNote: "Scores are normalized only across the selected crop's classes. They are uncalibrated and cannot be compared across crops.",
+    selectedCropScoreNote: "Main score uses the original model score for this crop's top class. The list below shows rankings normalized within the selected crop; neither score is a calibrated probability.",
     chooseImage: "Choose Image",
     takePhoto: "Use camera",
     cameraTitle: "Take a leaf photo",
@@ -366,7 +461,7 @@ const translations: Record<Language, Record<string, string>> = {
     modelConfidence: "Raw Model Score (Not Calibrated)",
     topModelPredictions: "Top 3 model scores",
     topModelPredictionsNote: "These are uncalibrated model scores, not probabilities.",
-    fieldAccuracyNotice: "An earlier external field-photo check scored 19.5% top-1 on 123 images. This limited result is not a performance guarantee.",
+    fieldAccuracyNotice: "A recent field-validation split scored 17.9% top-1 on 268 images across 17 classes. Field performance is weak; this limited check is not a performance guarantee.",
     verifiedOnly: "Verified information only",
     modelClassesSummary: "38 supported model classes",
     fieldLimitSummary: "Field results need expert review",
@@ -599,6 +694,11 @@ const translations: Record<Language, Record<string, string>> = {
     faqPhotoQuestion: "எந்த வகையான படத்தைப் பயன்படுத்த வேண்டும்?",
     faqPhotoAnswer: "ஒரு இலை தெளிவாகத் தெரியும், நல்ல வெளிச்சமுள்ள படத்தைப் பயன்படுத்தவும். ஆதரிக்கப்படும் மாதிரி வகைகள் எல்லா தாவரங்களையும் நோய்களையும் உள்ளடக்காது.",
     uploadLabel: "இலைப் படத்தை பதிவேற்றுக",
+    predictionCropLabel: "பயிர் (விருப்பத்தேர்வு)",
+    predictionCropAuto: "மாதிரி பயிரைத் தேர்ந்தெடுக்கட்டும்",
+    predictionCropHelp: "பயிரைத் தேர்ந்தெடுத்தால், அந்தப் பயிருக்கான வகைகள் மட்டுமே காட்டப்படும். தாவரம் உறுதியாகத் தெரிந்தால் மட்டும் தேர்ந்தெடுக்கவும்; தவறான தேர்வு சரியான வகையை மறைக்கலாம்.",
+    cropConditionalScoreNote: "மதிப்பெண்கள் தேர்ந்தெடுத்த பயிரின் வகைகளுக்குள் மட்டுமே கணக்கிடப்படும். அவை அளவுத்திருத்தம் செய்யப்படவில்லை; பிற பயிர்களின் மதிப்பெண்களுடன் ஒப்பிட முடியாது.",
+    selectedCropScoreNote: "மேலுள்ள மதிப்பெண், இந்தப் பயிருக்கான சிறந்த வகுப்பின் அசல் மாதிரி மதிப்பெண். கீழுள்ள பட்டியல் தேர்ந்தெடுத்த பயிரின் வகைகளுக்குள் மட்டும் தரவரிசைப்படுத்தப்பட்டுள்ளது; எந்த மதிப்பும் அளவுத்திருத்தம் செய்யப்பட்ட நிகழ்தகவு அல்ல.",
     chooseImage: "படத்தை தேர்ந்தெடு",
     takePhoto: "கேமராவைப் பயன்படுத்து",
     cameraTitle: "இலைப் புகைப்படம் எடுக்கவும்",
@@ -632,7 +732,7 @@ const translations: Record<Language, Record<string, string>> = {
     modelConfidence: "மாதிரியின் மூல மதிப்பெண் (அளவுத்திருத்தம் செய்யப்படவில்லை)",
     topModelPredictions: "முதல் 3 மாதிரி மதிப்பெண்கள்",
     topModelPredictionsNote: "இவை அளவுத்திருத்தம் செய்யப்படாத மாதிரி மதிப்பெண்கள்; நிகழ்தகவுகள் அல்ல.",
-    fieldAccuracyNotice: "123 படங்களைக் கொண்ட முந்தைய வெளிப்புற களப் புகைப்படச் சோதனையில் top-1 மதிப்பெண் 19.5% ஆக இருந்தது. இது குறைந்த அளவிலான முடிவு; செயல்திறன் உறுதி அல்ல.",
+    fieldAccuracyNotice: "17 வகுப்புகளை உள்ளடக்கிய 268 களச் சரிபார்ப்புப் படங்களில் சமீபத்திய top-1 மதிப்பெண் 17.9% ஆக இருந்தது. களச் செயல்திறன் குறைவாக உள்ளது; இது வரையறுக்கப்பட்ட சோதனை மட்டுமே, செயல்திறன் உறுதி அல்ல.",
     verifiedOnly: "சரிபார்க்கப்பட்ட தகவல் மட்டும்",
     modelClassesSummary: "மாதிரியில் 38 வகைகள்",
     fieldLimitSummary: "கள முடிவுகளுக்கு நிபுணர் ஆய்வு தேவை",
@@ -812,6 +912,19 @@ function getLocalizedDisplayName(value: string | undefined, language: Language) 
     "Apple scab": "ஆப்பிள் ஸ்கேப்",
     "Black rot": "பிளாக் ராட்",
     Healthy: "ஆரோக்கியமான",
+    Apple: "ஆப்பிள்",
+    Blueberry: "புளூபெர்ரி",
+    "Cherry (including sour)": "செர்ரி",
+    "Corn (maize)": "மக்காச்சோளம்",
+    Grape: "திராட்சை",
+    Orange: "ஆரஞ்சு",
+    Peach: "பீச்",
+    "Pepper, bell": "குடைமிளகாய்",
+    Potato: "உருளைக்கிழங்கு",
+    Raspberry: "ராஸ்பெர்ரி",
+    Soybean: "சோயாபீன்",
+    Squash: "ஸ்குவாஷ்",
+    Strawberry: "ஸ்ட்ராபெரி",
   };
 
   const normalized = value.trim();
@@ -836,6 +949,8 @@ export default function Home() {
   const [anonymousUserId, setAnonymousUserId] = useState<string | null>(null);
   const [anonymousSessionReady, setAnonymousSessionReady] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [predictionCrops, setPredictionCrops] = useState<PredictionCropOption[]>([]);
+  const [selectedPredictionCrop, setSelectedPredictionCrop] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [result, setResult] = useState<PredictionResult | null>(null);
@@ -947,6 +1062,19 @@ export default function Home() {
         setAnonymousSessionReady(true);
       }
     });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE_URL}/api/supported-crops`)
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.crops)) throw new Error("Model crop list unavailable");
+        return data.crops as PredictionCropOption[];
+      })
+      .then((crops) => { if (active) setPredictionCrops(crops); })
+      .catch(() => { if (active) setPredictionCrops([]); });
     return () => { active = false; };
   }, []);
 
@@ -1498,6 +1626,7 @@ export default function Home() {
     const formData = new FormData();
     formData.append("file", selectedFile);
     formData.append("language", language);
+    if (selectedPredictionCrop) formData.append("crop", selectedPredictionCrop);
 
     try {
       const response = await fetch(
@@ -2199,6 +2328,17 @@ export default function Home() {
               </p>
               <p className="mt-2 text-sm text-slate-500">{t.dropImage}</p>
 
+              {predictionCrops.length > 0 && (
+                <div className="mx-auto mt-5 max-w-md text-left">
+                  <label htmlFor="prediction-crop" className="mb-2 block text-sm font-bold text-slate-700">{t.predictionCropLabel}</label>
+                  <select id="prediction-crop" value={selectedPredictionCrop} onChange={(event) => setSelectedPredictionCrop(event.target.value)} className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-800">
+                    <option value="">{t.predictionCropAuto}</option>
+                    {predictionCrops.map((crop) => <option key={crop.name} value={crop.name}>{getLocalizedDisplayName(crop.name, language)} ({crop.class_count})</option>)}
+                  </select>
+                  <p className="mt-2 text-xs leading-5 text-slate-500">{t.predictionCropHelp}</p>
+                </div>
+              )}
+
               <div className="mt-7 flex flex-wrap justify-center gap-3">
               <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl bg-green-700 px-6 py-3 font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-green-800 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-green-700">
                 <Upload size={18} strokeWidth={1.8} aria-hidden="true" />
@@ -2423,10 +2563,10 @@ export default function Home() {
                     />
                   </div>
 
-                  <p className="mt-3 text-sm text-slate-600">
-                    {result.uncertainty_warning || (result.is_uncertain ? t.uncertainResultNote : (language === "ta"
+                  <div className="mt-3 text-sm text-slate-600">
+                    <p>{result.crop_masked ? t.selectedCropScoreNote : (result.uncertainty_warning || (result.is_uncertain ? t.uncertainResultNote : (language === "ta"
                       ? "இந்த மதிப்பெண் அளவுத்திருத்தம் செய்யப்பட்ட நிகழ்தகவு அல்ல. முடிவை அறிகுறிகளுடன் ஒப்பிட்டு சரிபார்க்கவும்."
-                      : "This score is not a calibrated probability. Check the result against visible symptoms."))}
+                      : "This score is not a calibrated probability. Check the result against visible symptoms.")))}</p>
                   {result.status && (
                     <p className="mt-2 text-sm font-bold text-slate-800" role="status">{result.status}</p>
                   )}
@@ -2435,7 +2575,7 @@ export default function Home() {
                       {result.single_class_disclaimer}
                     </p>
                   )}
-                  </p>
+                  </div>
                   {result.is_uncertain && (
                     <p className="mt-2 text-sm font-medium text-slate-700">
                       {t.modelCandidateLabel} {diseaseData.disease}
@@ -2458,7 +2598,7 @@ export default function Home() {
                       {t.topModelPredictions}
                     </h3>
                     <p className="mt-1 text-sm text-slate-600">
-                      {t.topModelPredictionsNote}
+                      {result.crop_masked ? t.cropConditionalScoreNote : t.topModelPredictionsNote}
                     </p>
                     <ol className="mt-4 space-y-3">
                       {result.top_predictions.slice(0, 3).map((item, index) => {
@@ -3169,15 +3309,12 @@ export default function Home() {
                 <li key={item.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                   <div className="flex items-start gap-4">
                     {item.image_url && (
-                      <Image
-                        src={`${API_BASE_URL}/${item.image_url.replace(/^\/+/, "")}?anonymous_id=${encodeURIComponent(anonymousUserId || "")}`}
+                      <PrivateHistoryImage
+                        imagePath={item.image_url}
+                        anonymousUserId={anonymousUserId}
                         alt={`Saved plant image for ${item.disease_name} prediction`}
                         width={80}
                         height={80}
-                        unoptimized
-                        onError={(event) => {
-                          event.currentTarget.style.display = "none";
-                        }}
                         className="h-20 w-20 shrink-0 rounded-xl object-cover"
                       />
                     )}
@@ -3210,7 +3347,7 @@ export default function Home() {
           {historyActionError && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{historyActionError}</p>}
           {viewedHistory && (
             <Modal title={t.historyRecordDetails} onClose={() => setViewedHistory(null)}>
-              {viewedHistory.image_url && <Image src={`${API_BASE_URL}/${viewedHistory.image_url.replace(/^\/+/, "")}?anonymous_id=${encodeURIComponent(anonymousUserId || "")}`} alt={`${viewedHistory.crop_name} ${viewedHistory.disease_name}`} width={640} height={440} unoptimized className="mb-4 max-h-72 w-full rounded-xl bg-slate-50 object-contain" />}
+              {viewedHistory.image_url && <PrivateHistoryImage imagePath={viewedHistory.image_url} anonymousUserId={anonymousUserId} alt={`${viewedHistory.crop_name} ${viewedHistory.disease_name}`} width={640} height={440} className="mb-4 max-h-72 w-full rounded-xl bg-slate-50 object-contain" />}
               <dl className="grid gap-3 sm:grid-cols-2">
                 <div><dt className="text-xs text-slate-500">{t.cropLabel}</dt><dd className="font-semibold">{viewedHistory.crop_name}</dd></div>
                 <div><dt className="text-xs text-slate-500">{t.diseaseLabel}</dt><dd className="font-semibold">{viewedHistory.disease_name}</dd></div>

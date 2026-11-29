@@ -37,6 +37,13 @@ class CorePredictionContractTests(unittest.TestCase):
         self.assertEqual(len(classes), 38)
         self.assertEqual(classes, metadata["classes"])
 
+    def test_supported_prediction_crops_come_from_the_38_class_list(self):
+        options = predict.get_supported_crops()
+        self.assertEqual(len(options), 14)
+        self.assertEqual(sum(option["class_count"] for option in options), 38)
+        self.assertIn({"name": "Tomato", "class_count": 10}, options)
+        self.assertIn({"name": "Blueberry", "class_count": 1}, options)
+
     def test_preprocessing_is_nchw_float32(self):
         tensor = predict.preprocess_image(Image.new("RGB", (80, 64), (120, 80, 40)))
         self.assertEqual(tensor.shape, (1, 3, 224, 224))
@@ -74,11 +81,13 @@ class CorePredictionContractTests(unittest.TestCase):
             return values
 
         cases = [
-            (distribution(29, 0.82, 32, 0.10), "HIGH_CONFIDENCE", False, False),
-            (distribution(29, 0.60, 32, 0.30), "MODERATE_AMBIGUOUS", True, False),
+            (distribution(29, 0.96, 32, 0.02), "HIGH_CONFIDENCE", False, False),
+            (distribution(29, 0.87, 32, 0.08), "MODERATE_AMBIGUOUS", True, False),
+            (distribution(29, 0.82, 32, 0.10), "LOW_CONFIDENCE_OOD", True, True),
+            (distribution(29, 0.60, 32, 0.30), "LOW_CONFIDENCE_OOD", True, True),
             (distribution(29, 0.44, 32, 0.35), "LOW_CONFIDENCE_OOD", True, True),
             (distribution(4, 0.84, 3, 0.10), "LOW_CONFIDENCE_OOD", True, True),
-            (distribution(4, 0.86, 3, 0.08), "HIGH_CONFIDENCE", False, False),
+            (distribution(4, 0.98, 3, 0.01), "MODERATE_AMBIGUOUS", True, False),
         ]
         for probabilities, tier, uncertain, suppressed in cases:
             with self.subTest(tier=tier, top=float(probabilities.max())):
@@ -93,6 +102,88 @@ class CorePredictionContractTests(unittest.TestCase):
                     self.assertIn("not a validated OOD detector", result["ood_detection_method"])
                 if result["is_single_class_crop"]:
                     self.assertTrue(result["single_class_disclaimer"])
+                    self.assertFalse(result["diagnosis_accepted"])
+
+    def test_crop_selection_masks_top_predictions_and_marks_conditional_scores(self):
+        probabilities = np.full(38, 0.001, dtype=np.float32)
+        probabilities[29] = 0.70
+        probabilities[30] = 0.15
+        probabilities[31] = 0.05
+        probabilities[32] = 0.04
+        probabilities[28] = 0.03
+        probabilities /= probabilities.sum()
+
+        class FakeSession:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "input"})()]
+
+            def run(self, _outputs, _inputs):
+                return [np.log(probabilities)[None, :]]
+
+        with patch.object(predict, "get_inference_session", return_value=FakeSession()):
+            result = predict.predict_disease(self.image_path, top_k=3, crop="Tomato")
+
+        self.assertTrue(result["crop_masked"])
+        self.assertEqual(result["selected_crop"], "Tomato")
+        self.assertEqual(result["candidate_count"], 10)
+        self.assertEqual(len(result["top_predictions"]), 3)
+        self.assertTrue(all(item["crop"] == "Tomato" for item in result["top_predictions"]))
+        self.assertTrue(all(item["score_type"] == "uncalibrated_crop_conditional_score" for item in result["top_predictions"]))
+        self.assertAlmostEqual(sum(item["global_model_score"] for item in result["top_predictions"]), 89.8, delta=0.1)
+        self.assertEqual(result["score_type"], "uncalibrated_global_model_score_for_selected_crop")
+        self.assertGreater(sum(item["score"] for item in result["top_predictions"]), 80.0)
+        self.assertLess(sum(item["score"] for item in result["top_predictions"]), 100.0)
+        self.assertEqual(result["confidence_tier"], "LOW_CONFIDENCE_OOD")
+        self.assertLess(result["selected_crop_model_mass"], 1.0)
+
+    def test_single_class_crop_mask_never_claims_a_confident_diagnosis(self):
+        probabilities = np.full(38, 0.001, dtype=np.float32)
+        probabilities[4] = 0.962
+        probabilities /= probabilities.sum()
+
+        class FakeSession:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "input"})()]
+
+            def run(self, _outputs, _inputs):
+                return [np.log(probabilities)[None, :]]
+
+        with patch.object(predict, "get_inference_session", return_value=FakeSession()):
+            result = predict.predict_disease(self.image_path, top_k=3, crop="Blueberry")
+
+        self.assertEqual(result["candidate_count"], 1)
+        self.assertEqual(len(result["top_predictions"]), 1)
+        self.assertEqual(result["top_predictions"][0]["crop"], "Blueberry")
+        self.assertEqual(result["confidence_tier"], "MODERATE_AMBIGUOUS")
+        self.assertFalse(result["diagnosis_accepted"])
+
+    def test_crop_mask_does_not_inflate_global_confidence_or_accept_wrong_crop(self):
+        probabilities = np.full(38, 0.001, dtype=np.float32)
+        probabilities[8] = 0.70  # Model strongly favors corn.
+        probabilities[29] = 0.08  # Tomato early blight is small globally.
+        probabilities[30] = 0.04
+        probabilities[31] = 0.03
+        probabilities[32] = 0.02
+        probabilities[28] = 0.02
+        probabilities /= probabilities.sum()
+
+        class FakeSession:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "input"})()]
+
+            def run(self, _outputs, _inputs):
+                return [np.log(probabilities)[None, :]]
+
+        with patch.object(predict, "get_inference_session", return_value=FakeSession()):
+            result = predict.predict_disease(self.image_path, top_k=3, crop="Tomato")
+
+        self.assertEqual(result["crop"], "Tomato")
+        self.assertEqual(result["candidate_score_type"], "uncalibrated_crop_conditional_score")
+        self.assertGreater(result["candidate_score"], result["confidence"])
+        self.assertLess(result["confidence"], 10.0)
+        self.assertEqual(result["confidence_tier"], "LOW_CONFIDENCE_OOD")
+        self.assertFalse(result["diagnosis_accepted"])
+        self.assertTrue(result["diagnosis_suppressed"])
 
     def test_low_model_score_sets_uncertain_without_claiming_calibration(self):
         class FakeSession:

@@ -32,6 +32,20 @@ class PlantApiTests(unittest.TestCase):
         self.assertIsNone(disease_data)
         self.assertEqual(status, "unavailable")
 
+    def test_knowledge_lookup_rejects_cross_crop_records(self):
+        mismatched_record = {"disease": (7, "Potato Early Blight", "Potato", None, None, False)}
+        with patch("routes.plant.get_disease_details_by_prediction", return_value=mismatched_record):
+            disease_data, status = lookup_disease_knowledge("Tomato___Early_blight", "Tomato")
+        self.assertIsNone(disease_data)
+        self.assertEqual(status, "crop_mismatch")
+
+    def test_knowledge_lookup_accepts_model_crop_aliases(self):
+        matched_record = {"disease": (7, "Tomato Early Blight", "Tomato", None, None, False)}
+        with patch("routes.plant.get_disease_details_by_prediction", return_value=matched_record):
+            disease_data, status = lookup_disease_knowledge("Tomato___Early_blight", "Tomato")
+        self.assertIs(disease_data, matched_record)
+        self.assertEqual(status, "available")
+
     def test_missing_verified_knowledge_is_distinct_from_lookup_failure(self):
         with patch("routes.plant.get_disease_details_by_prediction", return_value=None):
             disease_data, status = lookup_disease_knowledge("Apple___Apple_scab")
@@ -322,7 +336,7 @@ class PlantApiTests(unittest.TestCase):
         ):
             response = self.client.get(
                 "/api/history/images/0123456789abcdef0123456789abcdef.jpg",
-                params={"anonymous_id": self.session_headers["X-Anonymous-User-ID"]},
+                headers=self.session_headers,
             )
         self.assertEqual(response.status_code, 404)
         owns_image.assert_called_once_with("/api/history/images/0123456789abcdef0123456789abcdef.jpg", 9)

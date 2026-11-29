@@ -25,10 +25,18 @@ _class_names = []
 _class_ids: List[str] = []
 _canonical_keys: List[str] = []
 
-LOW_CONFIDENCE_THRESHOLD = 0.45
-HIGH_CONFIDENCE_THRESHOLD = 0.75
+# The 268-image PlantDoc field-validation subset showed its best measured
+# selective accuracy among the sampled global-score cutoffs at >=0.85
+# (25.2% on 115/268 images). This small, noisy, 17-class subset is a
+# provisional gate only; the stricter high-confidence tier remains >=0.95.
+LOW_CONFIDENCE_THRESHOLD = 0.85
 HIGH_CONFIDENCE_MARGIN = 0.20
-SINGLE_CLASS_CONFIDENCE_THRESHOLD = 0.85
+HIGH_CONFIDENCE_THRESHOLD = 0.95
+# Production field validation on 268 PlantDoc images did not support the prior
+# 0.75 high-confidence gate. This deliberately conservative floor had zero
+# covered examples in that evaluation; it avoids presenting field predictions
+# as validated until more representative data support a usable threshold.
+HIGH_CONFIDENCE_THRESHOLD = 0.95
 SINGLE_CLASS_DISCLAIMER = (
     "This crop is represented by one model class. The result only indicates similarity "
     "to that trained class and cannot rule out other diseases or a healthy condition."
@@ -125,6 +133,15 @@ def get_class_names() -> List[str]:
     return _class_names
 
 
+def get_supported_crops() -> List[Dict[str, Any]]:
+    """Return the crop labels exactly as parsed from the frozen class list."""
+    counts: Dict[str, int] = {}
+    for class_name in get_class_names():
+        crop_name, _, _ = parse_class_label(class_name)
+        counts[crop_name] = counts.get(crop_name, 0) + 1
+    return [{"name": name, "class_count": counts[name]} for name in counts]
+
+
 def preprocess_image(image: Image.Image) -> np.ndarray:
     """Apply the upstream model-card preprocessing and return a float32 NCHW batch."""
     oriented = ImageOps.exif_transpose(image)
@@ -160,7 +177,7 @@ def parse_class_label(class_name: str) -> tuple[str, str, bool]:
     return crop, condition, is_healthy
 
 
-def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
+def predict_disease(image_path: str | Path, top_k: int = 5, crop: str | None = None) -> Dict[str, Any]:
     """
     Predict plant disease using the EfficientNetV2-S ONNX model.
     Applies ImageNet normalization and returns a raw softmax score.
@@ -208,6 +225,26 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
     if not np.isfinite(logits).all():
         raise RuntimeError("Model returned non-finite output scores")
 
+    selected_crop = None
+    selected_crop_model_mass = None
+    selected_indices = list(range(len(classes)))
+    global_shifted_logits = logits - np.max(logits)
+    global_exp_logits = np.exp(global_shifted_logits)
+    global_probs = global_exp_logits / np.sum(global_exp_logits)
+    if crop is not None and crop.strip():
+        crop_lookup = {name.strip().casefold(): name for name, _, _ in map(parse_class_label, classes)}
+        selected_crop = crop_lookup.get(crop.strip().casefold())
+        if selected_crop is None:
+            raise ValueError("Selected crop is not supported by the 38-class model")
+        selected_indices = [
+            index for index, class_name in enumerate(classes)
+            if parse_class_label(class_name)[0] == selected_crop
+        ]
+        selected_crop_model_mass = float(global_probs[selected_indices].sum())
+        masked_logits = np.full_like(logits, -np.inf)
+        masked_logits[selected_indices] = logits[selected_indices]
+        logits = masked_logits
+
     # 6. Compute softmax probabilities
     shifted_logits = logits - np.max(logits)
     exp_logits = np.exp(shifted_logits)
@@ -217,14 +254,20 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
     entropy = float(-np.sum(probs * np.log(probs + 1e-12)))
 
     # 8. Top predictions
-    sorted_indices = np.argsort(probs)[::-1]
+    sorted_indices = np.asarray(selected_indices, dtype=np.int64)[
+        np.argsort(probs[selected_indices])[::-1]
+    ]
     top_index = int(sorted_indices[0])
     top_confidence = float(probs[top_index])
-    confidence_percentage = round(top_confidence * 100, 2)
+    selected_crop_model_score = float(global_probs[top_index]) if selected_crop is not None else None
+    decision_score = selected_crop_model_score if selected_crop_model_score is not None else top_confidence
+    other_global_scores = np.delete(global_probs, top_index)
+    decision_margin = decision_score - float(other_global_scores.max()) if other_global_scores.size else decision_score
+    confidence_percentage = round(decision_score * 100, 2)
     predicted_class = classes[top_index]
-    top2_index = int(sorted_indices[1])
-    top2_confidence = float(probs[top2_index])
-    confidence_margin = top_confidence - top2_confidence
+    top2_index = int(sorted_indices[1]) if len(sorted_indices) > 1 else top_index
+    top2_confidence = float(probs[top2_index]) if len(sorted_indices) > 1 else 0.0
+    confidence_margin = decision_margin if selected_crop is not None else top_confidence - top2_confidence
 
     crop_name, condition_name, is_healthy = parse_class_label(predicted_class)
     parsed_classes = [parse_class_label(label) for label in classes]
@@ -235,12 +278,13 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
     class_id = _class_ids[top_index] if len(_class_ids) == len(classes) else f"class_{top_index:02d}"
     canonical_key = _canonical_keys[top_index] if len(_canonical_keys) == len(classes) else predicted_class
 
-    if top_confidence < LOW_CONFIDENCE_THRESHOLD or (
-        is_single_class_crop and top_confidence < SINGLE_CLASS_CONFIDENCE_THRESHOLD
-    ):
+    if decision_score < LOW_CONFIDENCE_THRESHOLD:
         confidence_tier = "LOW_CONFIDENCE_OOD"
         diagnosis_action = "REJECT_PREDICTION"
-    elif top_confidence >= HIGH_CONFIDENCE_THRESHOLD and confidence_margin >= HIGH_CONFIDENCE_MARGIN:
+    elif is_single_class_crop:
+        confidence_tier = "MODERATE_AMBIGUOUS"
+        diagnosis_action = "RETURN_TOP_K_RECAPTURE_PROMPT"
+    elif decision_score >= HIGH_CONFIDENCE_THRESHOLD and confidence_margin >= HIGH_CONFIDENCE_MARGIN:
         confidence_tier = "HIGH_CONFIDENCE"
         diagnosis_action = "ACCEPT_PREDICTION"
     else:
@@ -252,6 +296,7 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
     top_predictions = []
     for idx in sorted_indices[:top_k]:
         c_name, cond, _ = parse_class_label(classes[idx])
+        score_type = "uncalibrated_crop_conditional_score" if selected_crop else "uncalibrated_model_score"
         top_predictions.append({
             "class_id": _class_ids[idx] if len(_class_ids) == len(classes) else f"class_{idx:02d}",
             "canonical_key": _canonical_keys[idx] if len(_canonical_keys) == len(classes) else classes[idx],
@@ -260,8 +305,9 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
             "crop": c_name,
             "condition": cond,
             "score": round(float(probs[idx]) * 100, 2),
-            "score_type": "uncalibrated_model_score",
+            "score_type": score_type,
             "confidence": round(float(probs[idx]) * 100, 2),
+            "global_model_score": round(float(global_probs[idx]) * 100, 2),
         })
 
     # These operational tiers follow Document 1. Softmax scores are still
@@ -295,6 +341,10 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
     ) if part)
     return {
         "disease": predicted_class,
+        "selected_crop": selected_crop,
+        "crop_masked": selected_crop is not None,
+        "selected_crop_model_mass": round(selected_crop_model_mass, 6) if selected_crop_model_mass is not None else None,
+        "selected_crop_model_score": round(selected_crop_model_score, 6) if selected_crop_model_score is not None else None,
         "class_id": class_id,
         "canonical_key": canonical_key,
         "crop": crop_name,
@@ -312,8 +362,12 @@ def predict_disease(image_path: str | Path, top_k: int = 5) -> Dict[str, Any]:
         "is_uncertain": is_uncertain,
         "uncertain": is_uncertain,
         "confidence": confidence_percentage,
+        "score_type": "uncalibrated_global_model_score_for_selected_crop" if selected_crop else "uncalibrated_model_score",
+        "candidate_score": round(top_confidence * 100, 2),
+        "candidate_score_type": "uncalibrated_crop_conditional_score" if selected_crop else "uncalibrated_model_score",
         "status": status_by_tier[confidence_tier],
         "uncertainty_warning": uncertainty_warning,
         "entropy": round(entropy, 3),
         "top_predictions": top_predictions,
+        "candidate_count": len(selected_indices),
     }
