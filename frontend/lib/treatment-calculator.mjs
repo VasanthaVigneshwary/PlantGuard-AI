@@ -1,5 +1,6 @@
-const VALID_MODES = new Set(["acres", "cents", "plants"]);
-const AREA_SQUARE_FEET = { acres: 43560, cents: 435.6 };
+const VALID_MODES = new Set(["acres", "cents", "hectares", "plants"]);
+const AREA_SQUARE_FEET = { acres: 43560, cents: 435.6, hectares: 107639.1041670972 };
+const HECTARES_PER_ACRE = 0.40468564224;
 
 function hasAuthoritativeHttpsSource(source) {
   try {
@@ -16,11 +17,34 @@ function hasAuthoritativeHttpsSource(source) {
   }
 }
 
+function hasVerifiedRateSource(rate, sourceUrl) {
+  const source = rate?.source;
+  return rate?.verified === true
+    && source?.verification_status === "verified"
+    && typeof source.title === "string"
+    && source.title.trim().length > 0
+    && typeof source.publisher === "string"
+    && source.publisher.trim().length > 0
+    && typeof source.accessed_at === "string"
+    && source.accessed_at.trim().length > 0
+    && typeof source.supports === "string"
+    && source.supports.trim().length > 0
+    && (source.publication_date === null || typeof source.publication_date === "string")
+    && source.url === sourceUrl
+    && hasAuthoritativeHttpsSource(sourceUrl);
+}
+
 function parseRateUnit(measurementUnit, basis) {
   if (typeof measurementUnit !== "string" || typeof basis !== "string") return null;
-  const match = measurementUnit.trim().toLowerCase().match(/^(g|kg|ml|l)\s*\/\s*(acre|cent|plant)$/);
-  if (!match || basis.trim().toLowerCase() !== `per ${match[2]}`) return null;
-  return { numeratorUnit: match[1], denominatorUnit: match[2] };
+  const match = measurementUnit.trim().toLowerCase().match(/^(g|kg|ml|l)\s*\/\s*(acre|cent|hectare|ha|plant)$/);
+  if (!match) return null;
+  const denominatorUnit = match[2] === "ha" ? "hectare" : match[2];
+  const normalizedBasis = basis.trim().toLowerCase();
+  const acceptedBases = denominatorUnit === "hectare"
+    ? new Set(["per hectare", "per ha"])
+    : new Set([`per ${denominatorUnit}`]);
+  if (!acceptedBases.has(normalizedBasis)) return null;
+  return { numeratorUnit: match[1], denominatorUnit };
 }
 
 /**
@@ -59,13 +83,14 @@ export function getAreaSquareFeet(quantityInput, mode) {
   let squareFeet = null;
   if (mode === "acres") squareFeet = validation.value * AREA_SQUARE_FEET.acres;
   if (mode === "cents") squareFeet = validation.value * AREA_SQUARE_FEET.cents;
+  if (mode === "hectares") squareFeet = validation.value * AREA_SQUARE_FEET.hectares;
   if (squareFeet !== null) return Number.isFinite(squareFeet) ? squareFeet : null;
   return null;
 }
 
 /**
  * Return only verified, disease-matched rates with product and source metadata
- * and an exact supported rate unit (per acre, per cent, or per plant).
+ * and an exact supported rate unit (per acre, cent, hectare, or plant).
  */
 export function getCalculableRates(treatments, diseaseId) {
   if (!Array.isArray(treatments) || !Number.isInteger(diseaseId)) return [];
@@ -75,12 +100,11 @@ export function getCalculableRates(treatments, diseaseId) {
       .filter((rate) => {
         const measurementUnit = rate.measurement_unit_key ?? rate.measurement_unit;
         const basis = rate.basis_key ?? rate.basis;
-        return rate.verified === true
+        return hasVerifiedRateSource(rate, rate.source_url)
           && rate.disease_id === diseaseId
           && Number.isInteger(Number(rate.id))
           && typeof rate.product_formulation === "string"
           && rate.product_formulation.trim().length > 0
-          && hasAuthoritativeHttpsSource(rate.source_url)
           && typeof rate.rate === "number"
           && Number.isFinite(rate.rate)
           && rate.rate > 0
@@ -115,12 +139,13 @@ export function getRatesForMode(rates, mode) {
   if (!VALID_MODES.has(mode) || !Array.isArray(rates)) return [];
   return rates.filter((rate) => mode === "plants"
     ? rate.denominatorUnit === "plant"
-    : rate.denominatorUnit === "acre" || rate.denominatorUnit === "cent");
+    : ["acre", "cent", "hectare"].includes(rate.denominatorUnit));
 }
 
 /**
  * Calculate only when the selected input mode and verified rate use compatible
- * bases. Acre/cent conversion uses the exact 100 cents per acre relationship.
+ * bases. Area conversions use 100 cents per acre and the international acre
+ * definition (1 acre = 0.40468564224 hectares).
  */
 export function calculateTreatmentQuantity(quantityInput, mode, rate) {
   const validation = validateQuantityInput(quantityInput, mode);
@@ -141,15 +166,15 @@ export function calculateTreatmentQuantity(quantityInput, mode, rate) {
     || !Number.isInteger(rate.disease_id)
     || typeof (rate.product_formulation ?? rate.productFormulation) !== "string"
     || String(rate.product_formulation ?? rate.productFormulation).trim() === ""
-    || !hasAuthoritativeHttpsSource(rate.source_url ?? rate.sourceUrl)) {
+    || !hasVerifiedRateSource(rate, rate.source_url ?? rate.sourceUrl)) {
     return { error: "unverified_rate", enteredQuantity: validation.value, basisQuantity: null, total: null, unit: "" };
   }
   if (!parsedUnit || typeof rate.rate !== "number" || !Number.isFinite(rate.rate) || rate.rate <= 0) {
     return { error: "incompatible_unit", enteredQuantity: validation.value, basisQuantity: null, total: null, unit: "" };
   }
 
-  const isAreaMode = mode === "acres" || mode === "cents";
-  const isAreaRate = parsedUnit.denominatorUnit === "acre" || parsedUnit.denominatorUnit === "cent";
+  const isAreaMode = mode !== "plants";
+  const isAreaRate = ["acre", "cent", "hectare"].includes(parsedUnit.denominatorUnit);
   if (isAreaMode !== isAreaRate) {
     return { error: "incompatible_unit", enteredQuantity: validation.value, basisQuantity: null, total: null, unit: "" };
   }
@@ -161,14 +186,17 @@ export function calculateTreatmentQuantity(quantityInput, mode, rate) {
   let basisQuantity;
   if (mode === "plants") {
     basisQuantity = validation.value;
-  } else if (mode === "acres") {
-    basisQuantity = parsedUnit.denominatorUnit === "acre"
-      ? validation.value
-      : validation.value * 100;
   } else {
-    basisQuantity = parsedUnit.denominatorUnit === "cent"
+    const inputAcres = mode === "acres"
       ? validation.value
-      : validation.value / 100;
+      : mode === "cents"
+        ? validation.value / 100
+        : validation.value / HECTARES_PER_ACRE;
+    basisQuantity = parsedUnit.denominatorUnit === "acre"
+      ? inputAcres
+      : parsedUnit.denominatorUnit === "cent"
+        ? inputAcres * 100
+        : inputAcres * HECTARES_PER_ACRE;
   }
 
   const total = basisQuantity * rate.rate;

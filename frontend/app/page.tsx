@@ -529,8 +529,9 @@ const translations: Record<Language, Record<string, string>> = {
     quantityMode: "Quantity mode",
     acres: "Acres",
     cents: "Cents",
+    hectares: "Hectares",
     numberOfPlants: "Number of Plants",
-    quantityHelp: "1 acre = 100 cents = 43,560 sq ft; 1 cent = 435.6 sq ft. Plant counts use only per-plant rates.",
+    quantityHelp: "1 acre = 100 cents = 43,560 sq ft; 1 hectare ≈ 2.471 acres = 10,000 sq m. Area rates are converted to the source unit. Plant counts use only per-plant rates.",
     convertedArea: "Converted area",
     quantityPlaceholder: "Enter a positive quantity",
     quantityEmpty: "Enter a quantity.",
@@ -800,8 +801,9 @@ const translations: Record<Language, Record<string, string>> = {
     quantityMode: "அளவு முறை",
     acres: "ஏக்கர்",
     cents: "சென்ட்",
+    hectares: "ஹெக்டேர்",
     numberOfPlants: "தாவரங்களின் எண்ணிக்கை",
-    quantityHelp: "1 ஏக்கர் = 100 சென்ட் = 43,560 சதுர அடி; 1 சென்ட் = 435.6 சதுர அடி. தாவர எண்ணிக்கைக்கு ஒரு தாவரத்திற்கான வீதம் மட்டுமே பயன்படுத்தப்படும்.",
+    quantityHelp: "1 ஏக்கர் = 100 சென்ட் = 43,560 சதுர அடி; 1 ஹெக்டேர் ≈ 2.471 ஏக்கர் = 10,000 சதுர மீட்டர். பரப்பளவு வீதங்கள் ஆதாரத்தின் அலகிற்கு மாற்றப்படும். தாவர எண்ணிக்கைக்கு ஒரு தாவர வீதம் மட்டுமே பயன்படுத்தப்படும்.",
     convertedArea: "மாற்றிய பரப்பளவு",
     quantityPlaceholder: "பூஜ்ஜியத்தை விட அதிகமான அளவை உள்ளிடவும்",
     quantityEmpty: "அளவை உள்ளிடவும்.",
@@ -1022,7 +1024,7 @@ export default function Home() {
   const [error, setError] = useState("");
 
   const [calculatorQuantity, setCalculatorQuantity] = useState("");
-  const [calculatorMode, setCalculatorMode] = useState<"acres" | "cents" | "plants">("acres");
+  const [calculatorMode, setCalculatorMode] = useState<"acres" | "cents" | "hectares" | "plants">("acres");
   const [calculatorTouched, setCalculatorTouched] = useState(false);
   const [selectedRateId, setSelectedRateId] = useState<number | null>(null);
   const [calculatorCrops, setCalculatorCrops] = useState<CropOption[]>([]);
@@ -1113,6 +1115,13 @@ export default function Home() {
   const cameraStreamRef = useRef<MediaStream | null>(null);
 
   const t = translations[language];
+  const calculatorModeLabel = calculatorMode === "acres"
+    ? t.acres
+    : calculatorMode === "cents"
+      ? t.cents
+      : calculatorMode === "hectares"
+        ? t.hectares
+        : t.numberOfPlants;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -2949,18 +2958,19 @@ export default function Home() {
                     id="quantity-mode"
                     value={calculatorMode}
                     onChange={(event) => {
-                      setCalculatorMode(event.target.value as "acres" | "cents" | "plants");
+                      setCalculatorMode(event.target.value as "acres" | "cents" | "hectares" | "plants");
                       setSelectedRateId(null);
                     }}
                     className="mb-5 w-full rounded-2xl border border-slate-300 bg-white px-5 py-4 outline-none transition focus:border-green-500 focus:ring-4 focus:ring-green-100"
                   >
                     <option value="acres">{t.acres}</option>
                     <option value="cents">{t.cents}</option>
+                    <option value="hectares">{t.hectares}</option>
                     <option value="plants">{t.numberOfPlants}</option>
                   </select>
 
                   <label htmlFor="affected-area" className="mb-3 block text-sm font-bold text-slate-700">
-                    {t.affectedArea} ({calculatorMode === "acres" ? t.acres : calculatorMode === "cents" ? t.cents : t.numberOfPlants})
+                    {t.affectedArea} ({calculatorModeLabel})
                   </label>
 
                   <div className="flex flex-col gap-3 sm:flex-row">
@@ -2982,7 +2992,7 @@ export default function Home() {
                     />
 
                     <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm font-bold text-slate-700">
-                      {calculatorMode === "acres" ? t.acres : calculatorMode === "cents" ? t.cents : t.numberOfPlants}
+                      {calculatorModeLabel}
                     </div>
                   </div>
 
@@ -3154,6 +3164,8 @@ export default function Home() {
                             {language === "ta"
                               ? (selectedRate.displayBasis || selectedRate.basis)?.toLowerCase().includes("acre")
                                 ? "ஒரு ஏக்கருக்கு"
+                                : (selectedRate.displayBasis || selectedRate.basis)?.toLowerCase().includes("hectare")
+                                  ? "ஒரு ஹெக்டேருக்கு"
                                 : selectedRate.displayBasis || selectedRate.basis || "ஒரு அலகுக்கு"
                               : selectedRate.displayBasis || selectedRate.basis || "per unit"}
                           </p>
@@ -3162,7 +3174,7 @@ export default function Home() {
                         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                           <p className="font-bold text-slate-700">{t.enteredQuantity}</p>
                           <p className="mt-1 text-base font-black text-slate-900">
-                            {calculatorQuantity || "0"} {calculatorMode === "acres" ? t.acres : calculatorMode === "cents" ? t.cents : t.numberOfPlants}
+                            {calculatorQuantity || "0"} {calculatorModeLabel}
                           </p>
                         </div>
 
@@ -3691,6 +3703,10 @@ export default function Home() {
 
       <p className="mt-4 leading-7 text-green-50">
         {t.platformDescription}
+      </p>
+
+      <p className="mt-3 text-sm font-semibold text-green-100">
+        {t.modelClassesSummary}
       </p>
 
       <div className="mt-8 space-y-5">
