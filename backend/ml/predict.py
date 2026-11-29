@@ -26,10 +26,8 @@ _class_ids: List[str] = []
 _canonical_keys: List[str] = []
 
 # The 268-image PlantDoc field-validation subset showed its best measured
-# selective accuracy among the sampled global-score cutoffs at >=0.85
-# (25.2% on 115/268 images). This small, noisy, 17-class subset is a
-# provisional gate only; the stricter high-confidence tier remains >=0.95.
-LOW_CONFIDENCE_THRESHOLD = 0.85
+# Prior field evaluation informed conservative diagnosis confirmation, but
+# successful finite inference outputs are now displayed as unconfirmed candidates.
 HIGH_CONFIDENCE_MARGIN = 0.20
 HIGH_CONFIDENCE_THRESHOLD = 0.95
 # Production field validation on 268 PlantDoc images did not support the prior
@@ -278,20 +276,25 @@ def predict_disease(image_path: str | Path, top_k: int = 5, crop: str | None = N
     class_id = _class_ids[top_index] if len(_class_ids) == len(classes) else f"class_{top_index:02d}"
     canonical_key = _canonical_keys[top_index] if len(_canonical_keys) == len(classes) else predicted_class
 
-    if decision_score < LOW_CONFIDENCE_THRESHOLD:
-        confidence_tier = "LOW_CONFIDENCE_OOD"
-        diagnosis_action = "REJECT_PREDICTION"
-    elif is_single_class_crop:
+    if is_single_class_crop:
         confidence_tier = "MODERATE_AMBIGUOUS"
-        diagnosis_action = "RETURN_TOP_K_RECAPTURE_PROMPT"
     elif decision_score >= HIGH_CONFIDENCE_THRESHOLD and confidence_margin >= HIGH_CONFIDENCE_MARGIN:
         confidence_tier = "HIGH_CONFIDENCE"
-        diagnosis_action = "ACCEPT_PREDICTION"
     else:
         confidence_tier = "MODERATE_AMBIGUOUS"
-        diagnosis_action = "RETURN_TOP_K_RECAPTURE_PROMPT"
+    diagnosis_action = "ACCEPT_PREDICTION" if confidence_tier == "HIGH_CONFIDENCE" else "DISPLAY_CANDIDATE"
     is_uncertain = confidence_tier != "HIGH_CONFIDENCE"
-    diagnosis_suppressed = confidence_tier == "LOW_CONFIDENCE_OOD"
+    # A finite, correctly-shaped model output is displayable regardless of its
+    # score. This is not an OOD detector; only confirmation and advice remain gated.
+    diagnosis_suppressed = False
+    if decision_score >= 0.80:
+        model_score_band = "HIGHER_MODEL_SCORE"
+    elif decision_score >= 0.50:
+        model_score_band = "MODERATE_MODEL_SCORE"
+    elif decision_score >= 0.20:
+        model_score_band = "LOW_MODEL_SCORE"
+    else:
+        model_score_band = "VERY_LOW_MODEL_SCORE"
 
     top_predictions = []
     for idx in sorted_indices[:top_k]:
@@ -317,13 +320,13 @@ def predict_disease(image_path: str | Path, top_k: int = 5, crop: str | None = N
         "MODERATE_AMBIGUOUS": "Moderate confidence result. Consider verifying the symptoms.",
         "LOW_CONFIDENCE_OOD": "Low confidence result. Manual verification is strongly recommended.",
     }
-    if confidence_tier == "MODERATE_AMBIGUOUS":
+    if decision_score < 0.50:
+        tier_warning = "Possible prediction — please verify before taking action."
+    elif confidence_tier == "MODERATE_AMBIGUOUS":
         tier_warning = (
             "Multiple potential leaf conditions detected. Please re-take a closer, "
             "single-leaf photo under direct natural lighting."
         )
-    elif diagnosis_suppressed:
-        tier_warning = "Uncertain / unsupported crop or unclear image. Unable to establish a confident diagnosis."
     else:
         tier_warning = ""
     if is_single_class_crop:
@@ -353,12 +356,14 @@ def predict_disease(image_path: str | Path, top_k: int = 5, crop: str | None = N
         "is_single_class_crop": is_single_class_crop,
         "single_class_disclaimer": SINGLE_CLASS_DISCLAIMER if is_single_class_crop else None,
         "confidence_tier": confidence_tier,
+        "model_score_band": model_score_band,
+        "prediction_available": True,
         "confidence_margin": round(confidence_margin, 6),
         "diagnosis_action": diagnosis_action,
         "diagnosis_accepted": confidence_tier == "HIGH_CONFIDENCE",
         "diagnosis_suppressed": diagnosis_suppressed,
-        "ood_flag": diagnosis_suppressed,
-        "ood_detection_method": "Confidence gate; not a validated OOD detector",
+        "ood_flag": False,
+        "ood_detection_method": "No validated OOD detector; successful model outputs remain candidates",
         "is_uncertain": is_uncertain,
         "uncertain": is_uncertain,
         "confidence": confidence_percentage,

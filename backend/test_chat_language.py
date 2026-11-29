@@ -7,6 +7,44 @@ from routes import plant
 client = TestClient(app)
 
 
+def test_chat_marks_an_unconfirmed_image_candidate_in_spoken_reply(monkeypatch):
+    monkeypatch.setattr(
+        plant,
+        "get_disease_details",
+        lambda disease_id: {
+            "disease": (1, "Tomato Late Blight", "Tomato", "Description"),
+            "symptoms": [(1, "Dark leaf lesions", "Leaf lesions")],
+            "causes": [], "treatments": [], "prevention": [],
+        },
+    )
+    response = client.post("/api/chat", json={
+        "message": "What symptoms should I look for?", "crop": "Tomato",
+        "disease": "Tomato Late Blight", "disease_id": 1,
+        "diagnosis_accepted": False, "language": "en",
+    })
+    assert response.status_code == 200
+    assert response.json()["response"].startswith("The image result is an unconfirmed candidate")
+
+
+def test_tamil_chat_marks_an_unconfirmed_image_candidate(monkeypatch):
+    monkeypatch.setattr(
+        plant,
+        "get_disease_details",
+        lambda disease_id: {
+            "disease": (1, "Tomato Late Blight", "Tomato", "விளக்கம்"),
+            "symptoms": [(1, "இலைப் புள்ளி", "இலைப் புள்ளிகள்")],
+            "causes": [], "treatments": [], "prevention": [],
+        },
+    )
+    response = client.post("/api/chat", json={
+        "message": "அறிகுறிகள் என்ன?", "crop": "Tomato",
+        "disease": "Tomato Late Blight", "disease_id": 1,
+        "diagnosis_accepted": False, "language": "ta",
+    })
+    assert response.status_code == 200
+    assert response.json()["response"].startswith("இந்தப் பட முடிவு உறுதிப்படுத்தப்படாத")
+
+
 def test_chat_accepts_tamil_language_and_responds_in_tamil(monkeypatch):
     monkeypatch.setattr(
         plant,

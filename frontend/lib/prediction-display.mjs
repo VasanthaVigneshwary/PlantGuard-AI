@@ -25,3 +25,21 @@ export function getCropDiseaseLabel(crop, disease) {
   ).trim();
   return diseaseOnly || disease;
 }
+
+/** Prediction presence is separate from diagnosis confirmation. */
+export function hasDisplayablePrediction(result) {
+  return result?.prediction_available !== false
+    && typeof result?.prediction === "string"
+    && result.prediction.trim().length > 0
+    && Number.isFinite(Number(result.confidence));
+}
+
+/** Raw score bands are presentation labels, never calibrated probabilities. */
+export function getModelScoreBand(score) {
+  const value = Number(score);
+  if (!Number.isFinite(value)) return null;
+  if (value >= 80) return "HIGHER_MODEL_SCORE";
+  if (value >= 50) return "MODERATE_MODEL_SCORE";
+  if (value >= 20) return "LOW_MODEL_SCORE";
+  return "VERY_LOW_MODEL_SCORE";
+}

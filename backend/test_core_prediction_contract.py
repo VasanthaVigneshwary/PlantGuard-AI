@@ -83,10 +83,10 @@ class CorePredictionContractTests(unittest.TestCase):
         cases = [
             (distribution(29, 0.96, 32, 0.02), "HIGH_CONFIDENCE", False, False),
             (distribution(29, 0.87, 32, 0.08), "MODERATE_AMBIGUOUS", True, False),
-            (distribution(29, 0.82, 32, 0.10), "LOW_CONFIDENCE_OOD", True, True),
-            (distribution(29, 0.60, 32, 0.30), "LOW_CONFIDENCE_OOD", True, True),
-            (distribution(29, 0.44, 32, 0.35), "LOW_CONFIDENCE_OOD", True, True),
-            (distribution(4, 0.84, 3, 0.10), "LOW_CONFIDENCE_OOD", True, True),
+            (distribution(29, 0.82, 32, 0.10), "MODERATE_AMBIGUOUS", True, False),
+            (distribution(29, 0.60, 32, 0.30), "MODERATE_AMBIGUOUS", True, False),
+            (distribution(29, 0.44, 32, 0.35), "MODERATE_AMBIGUOUS", True, False),
+            (distribution(4, 0.84, 3, 0.10), "MODERATE_AMBIGUOUS", True, False),
             (distribution(4, 0.98, 3, 0.01), "MODERATE_AMBIGUOUS", True, False),
         ]
         for probabilities, tier, uncertain, suppressed in cases:
@@ -97,9 +97,15 @@ class CorePredictionContractTests(unittest.TestCase):
                 self.assertEqual(result["is_uncertain"], uncertain)
                 self.assertEqual(result["diagnosis_suppressed"], suppressed)
                 self.assertEqual(result["diagnosis_accepted"], tier == "HIGH_CONFIDENCE")
-                if tier == "LOW_CONFIDENCE_OOD":
-                    self.assertTrue(result["ood_flag"])
-                    self.assertIn("not a validated OOD detector", result["ood_detection_method"])
+                self.assertTrue(result["prediction_available"])
+                self.assertFalse(result["ood_flag"])
+                self.assertEqual(len(result["top_predictions"]), 3)
+                if float(probabilities.max()) < 0.50:
+                    self.assertEqual(result["uncertainty_warning"].split(". ")[0] + ".", "Possible prediction — please verify before taking action.")
+                if float(probabilities.max()) < 0.20:
+                    self.assertEqual(result["model_score_band"], "VERY_LOW_MODEL_SCORE")
+                elif float(probabilities.max()) < 0.50:
+                    self.assertEqual(result["model_score_band"], "LOW_MODEL_SCORE")
                 if result["is_single_class_crop"]:
                     self.assertTrue(result["single_class_disclaimer"])
                     self.assertFalse(result["diagnosis_accepted"])
@@ -127,7 +133,7 @@ class CorePredictionContractTests(unittest.TestCase):
         self.assertFalse(result["diagnosis_suppressed"])
         self.assertEqual(len(result["top_predictions"]), 3)
 
-    def test_rejected_prediction_gate_suppresses_low_score_candidate(self):
+    def test_low_score_candidate_is_displayed_without_confirming_diagnosis(self):
         probabilities = np.full(38, 0.06 / 36, dtype=np.float32)
         probabilities[29] = 0.84
         probabilities[32] = 0.10
@@ -144,10 +150,12 @@ class CorePredictionContractTests(unittest.TestCase):
             result = predict.predict_disease(self.image_path, top_k=3)
 
         self.assertEqual(result["disease"], "Tomato___Early_blight")
-        self.assertEqual(result["confidence_tier"], "LOW_CONFIDENCE_OOD")
-        self.assertEqual(result["diagnosis_action"], "REJECT_PREDICTION")
+        self.assertEqual(result["confidence_tier"], "MODERATE_AMBIGUOUS")
+        self.assertEqual(result["model_score_band"], "HIGHER_MODEL_SCORE")
+        self.assertEqual(result["diagnosis_action"], "DISPLAY_CANDIDATE")
         self.assertFalse(result["diagnosis_accepted"])
-        self.assertTrue(result["diagnosis_suppressed"])
+        self.assertTrue(result["prediction_available"])
+        self.assertFalse(result["diagnosis_suppressed"])
         self.assertTrue(result["is_uncertain"])
 
     def test_crop_selection_masks_top_predictions_and_marks_conditional_scores(self):
@@ -179,7 +187,8 @@ class CorePredictionContractTests(unittest.TestCase):
         self.assertEqual(result["score_type"], "uncalibrated_global_model_score_for_selected_crop")
         self.assertGreater(sum(item["score"] for item in result["top_predictions"]), 80.0)
         self.assertLess(sum(item["score"] for item in result["top_predictions"]), 100.0)
-        self.assertEqual(result["confidence_tier"], "LOW_CONFIDENCE_OOD")
+        self.assertEqual(result["confidence_tier"], "MODERATE_AMBIGUOUS")
+        self.assertEqual(result["model_score_band"], "MODERATE_MODEL_SCORE")
         self.assertLess(result["selected_crop_model_mass"], 1.0)
 
     def test_single_class_crop_mask_never_claims_a_confident_diagnosis(self):
@@ -202,6 +211,24 @@ class CorePredictionContractTests(unittest.TestCase):
         self.assertEqual(result["top_predictions"][0]["crop"], "Blueberry")
         self.assertEqual(result["confidence_tier"], "MODERATE_AMBIGUOUS")
         self.assertFalse(result["diagnosis_accepted"])
+
+    def test_every_single_class_crop_still_returns_its_candidate(self):
+        class FakeSession:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "input"})()]
+
+            def run(self, _outputs, _inputs):
+                return [np.zeros((1, 38), dtype=np.float32)]
+
+        for crop_name in ("Blueberry", "Orange", "Soybean"):
+            with self.subTest(crop=crop_name), patch.object(predict, "get_inference_session", return_value=FakeSession()):
+                result = predict.predict_disease(self.image_path, top_k=3, crop=crop_name)
+            self.assertTrue(result["prediction_available"])
+            self.assertFalse(result["diagnosis_suppressed"])
+            self.assertFalse(result["diagnosis_accepted"])
+            self.assertEqual(result["model_score_band"], "VERY_LOW_MODEL_SCORE")
+            self.assertEqual(len(result["top_predictions"]), 1)
+            self.assertEqual(result["crop"], crop_name)
 
     def test_crop_mask_does_not_inflate_global_confidence_or_accept_wrong_crop(self):
         probabilities = np.full(38, 0.001, dtype=np.float32)
@@ -227,9 +254,9 @@ class CorePredictionContractTests(unittest.TestCase):
         self.assertEqual(result["candidate_score_type"], "uncalibrated_crop_conditional_score")
         self.assertGreater(result["candidate_score"], result["confidence"])
         self.assertLess(result["confidence"], 10.0)
-        self.assertEqual(result["confidence_tier"], "LOW_CONFIDENCE_OOD")
+        self.assertEqual(result["confidence_tier"], "MODERATE_AMBIGUOUS")
         self.assertFalse(result["diagnosis_accepted"])
-        self.assertTrue(result["diagnosis_suppressed"])
+        self.assertFalse(result["diagnosis_suppressed"])
 
     def test_low_model_score_sets_uncertain_without_claiming_calibration(self):
         class FakeSession:
@@ -271,6 +298,7 @@ class CorePredictionContractTests(unittest.TestCase):
         ]
         result = {"disease":"Apple___Apple_scab", "crop":"Apple", "condition":"Apple scab",
                   "is_healthy":False, "is_uncertain":True, "uncertain":True, "confidence":91.0,
+                  "prediction_available":True, "model_score_band":"HIGHER_MODEL_SCORE",
                   "status":"Uncertain", "uncertainty_warning":"Uncalibrated model score",
                   "top_predictions":top_predictions}
         with (
@@ -288,8 +316,8 @@ class CorePredictionContractTests(unittest.TestCase):
         self.assertEqual(body["score_type"], "uncalibrated_model_score")
         self.assertTrue(body["uncertain"])
         self.assertTrue(body["is_uncertain"])
-        self.assertEqual(body["top_predictions"], [])
-        self.assertEqual(body["top_k_candidates"], [])
+        self.assertEqual(len(body["top_predictions"]), 3)
+        self.assertEqual(len(body["top_k_candidates"]), 3)
         inference.assert_called_once()
         self.assertEqual(inference.call_args.kwargs.get("top_k"), 3)
 
@@ -301,7 +329,7 @@ class CorePredictionContractTests(unittest.TestCase):
             "is_single_class_crop": False, "is_uncertain": True,
             "confidence": 60.0, "confidence_margin": 0.3,
             "confidence_tier": "MODERATE_AMBIGUOUS",
-            "diagnosis_action": "RETURN_TOP_K_RECAPTURE_PROMPT",
+            "diagnosis_action": "DISPLAY_CANDIDATE",
             "diagnosis_accepted": False, "diagnosis_suppressed": False,
             "ood_flag": False, "status": "Moderate confidence result. Consider verifying the symptoms.",
             "uncertainty_warning": "Please re-take a closer photo.",
@@ -333,7 +361,7 @@ class CorePredictionContractTests(unittest.TestCase):
         self.assertEqual(body["class_id"], "class_29")
         self.assertEqual(body["canonical_key"], "tomato_early_blight")
         self.assertEqual(body["confidence_analysis"]["confidence_tier"], "MODERATE_AMBIGUOUS")
-        self.assertEqual(body["diagnosis_action"], "RETURN_TOP_K_RECAPTURE_PROMPT")
+        self.assertEqual(body["diagnosis_action"], "DISPLAY_CANDIDATE")
         self.assertFalse(body["diagnosis_accepted"])
         self.assertIsNone(body["disease"]["description"])
         self.assertEqual(body["symptoms"], [])

@@ -124,6 +124,7 @@ def row_has_verified_source(row, indices):
 
 
 TAMIL_TEXT_MAP = {
+    "Possible prediction — please verify before taking action.": "சாத்தியமான கணிப்பு — நடவடிக்கை எடுப்பதற்கு முன் சரிபார்க்கவும்.",
     "Plant identified as": "தாவர அடையாளம்: ",
     "Preview": "முன்னோட்டம்",
     "Selected plant leaf": "தேர்ந்தெடுக்கப்பட்ட தாவர இலை",
@@ -768,6 +769,8 @@ async def upload_plant_image(
         },
         "confidence": result["confidence"],
         "score": result["confidence"],
+        "prediction_available": result.get("prediction_available", True),
+        "model_score_band": result.get("model_score_band"),
         "score_type": result.get("score_type", "uncalibrated_model_score"),
         "score_label": "Uncalibrated original model score for selected crop (%)" if result.get("crop_masked") else "Uncalibrated model score (%)",
         "candidate_score": result.get("candidate_score"),
@@ -791,8 +794,8 @@ async def upload_plant_image(
         "knowledge_status": knowledge_lookup_status,
         "history_saved": prediction_id is not None,
         "history_warning": history_warning,
-        "top_predictions": [] if result.get("diagnosis_suppressed", not diagnosis_accepted) else result.get("top_predictions", []),
-        "top_k_candidates": [] if result.get("diagnosis_suppressed", not diagnosis_accepted) else result.get("top_predictions", []),
+        "top_predictions": result.get("top_predictions", []),
+        "top_k_candidates": result.get("top_predictions", []),
         "disease": {
             "id": disease_id,
             "name": disease_name,
@@ -883,6 +886,15 @@ async def chat_with_plant_assistant(request: ChatRequest):
         return sources
 
     def chat_payload(response, categories=(), extra_sources=()):
+        if request.diagnosis_accepted is False and disease_context is not None:
+            already_caveated = "unconfirmed" in response.lower() or "உறுதிப்படுத்தப்படவில்லை" in response
+            if not already_caveated:
+                caveat = (
+                    "இந்தப் பட முடிவு உறுதிப்படுத்தப்படாத சாத்தியமான கணிப்பு மட்டுமே; உறுதிப்படுத்தப்பட்ட நோய் கண்டறிதல் அல்ல. "
+                    if language == "ta"
+                    else "The image result is an unconfirmed candidate, not a confirmed diagnosis. "
+                )
+                response = caveat + response
         sources = []
         seen_sources = set()
         for category in categories:

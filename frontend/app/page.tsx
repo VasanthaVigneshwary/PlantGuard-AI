@@ -15,7 +15,7 @@ import {
   getGuidanceUnavailableMessage,
 } from "../lib/disease-guidance.mjs";
 import { getDifferentialGuidance } from "../lib/differential-guidance.mjs";
-import { getCropDiseaseLabel, isAcceptedDiseasePrediction } from "../lib/prediction-display.mjs";
+import { getCropDiseaseLabel, getModelScoreBand, hasDisplayablePrediction as canDisplayPrediction, isAcceptedDiseasePrediction } from "../lib/prediction-display.mjs";
 import { Badge, Button, Card, ConfirmationDialog, Modal, Navbar } from "../components/ui";
 import { getAnonymousUserId } from "../lib/anonymous-session.mjs";
 import {
@@ -203,6 +203,8 @@ interface PredictionResult {
   filename?: string;
   prediction: string;
   confidence: number;
+  prediction_available?: boolean;
+  model_score_band?: "HIGHER_MODEL_SCORE" | "MODERATE_MODEL_SCORE" | "LOW_MODEL_SCORE" | "VERY_LOW_MODEL_SCORE";
   top_predictions?: {
     class_id?: string;
     canonical_key?: string;
@@ -504,6 +506,12 @@ const translations: Record<Language, Record<string, string>> = {
     possibleHealthyCrop: "Possible healthy leaf from:",
     healthyResultNote: "This model cannot confirm that a leaf is healthy. If you can still see symptoms, try another clear photo or ask a qualified agricultural expert.",
     uncertainResult: "No reliable prediction available",
+    predictionCandidate: "Possible model prediction",
+    lowPredictionWarning: "Possible prediction — please verify before taking action.",
+    higherModelScore: "Higher model score",
+    moderateModelScore: "Moderate model score",
+    lowModelScore: "Low model score",
+    veryLowModelScore: "Very low model score",
     unableIdentify: "Unable to identify this image",
     uncertainResultNote: "The model does not include both healthy and diseased classes for this crop, so it cannot distinguish them reliably. Try a clear single-leaf photo or consult a qualified agricultural expert.",
     modelConfidence: "Raw Model Score (Not Calibrated)",
@@ -775,6 +783,12 @@ const translations: Record<Language, Record<string, string>> = {
     possibleHealthyCrop: "ஆரோக்கியமாக இருக்கக்கூடிய இலை:",
     healthyResultNote: "இந்த மாதிரி இலை ஆரோக்கியமானது என்பதை உறுதிப்படுத்த முடியாது. அறிகுறிகள் தொடர்ந்து தெரிந்தால், தெளிவான மற்றொரு படத்தை முயற்சிக்கவும் அல்லது தகுதியான வேளாண் நிபுணரிடம் ஆலோசனை பெறவும்.",
     uncertainResult: "நம்பகமான கணிப்பு கிடைக்கவில்லை",
+    predictionCandidate: "சாத்தியமான மாதிரி கணிப்பு",
+    lowPredictionWarning: "சாத்தியமான கணிப்பு — நடவடிக்கை எடுப்பதற்கு முன் சரிபார்க்கவும்.",
+    higherModelScore: "அதிக மாதிரி மதிப்பெண்",
+    moderateModelScore: "மிதமான மாதிரி மதிப்பெண்",
+    lowModelScore: "குறைந்த மாதிரி மதிப்பெண்",
+    veryLowModelScore: "மிகக் குறைந்த மாதிரி மதிப்பெண்",
     unableIdentify: "இந்தப் படத்தை அடையாளம் காண முடியவில்லை",
     uncertainResultNote: "இந்தப் பயிருக்கான ஆரோக்கியமான மற்றும் நோயுற்ற வகுப்புகள் இரண்டும் மாதிரியில் இல்லை; எனவே அவற்றை நம்பகமாக வேறுபடுத்த முடியாது. ஒரு இலையின் தெளிவான படத்தை முயற்சிக்கவும் அல்லது தகுதியான வேளாண் நிபுணரிடம் ஆலோசனை பெறவும்.",
     modelConfidence: "மாதிரியின் மூல மதிப்பெண் (அளவுத்திருத்தம் செய்யப்படவில்லை)",
@@ -1777,6 +1791,12 @@ export default function Home() {
   };
 
   const hasAcceptedDiseasePrediction = isAcceptedDiseasePrediction(result);
+  const hasDisplayablePrediction = canDisplayPrediction(result);
+  const modelScoreBand = result?.model_score_band || getModelScoreBand(result?.confidence);
+  const modelScoreBandLabel = modelScoreBand === "HIGHER_MODEL_SCORE" ? t.higherModelScore
+    : modelScoreBand === "MODERATE_MODEL_SCORE" ? t.moderateModelScore
+      : modelScoreBand === "LOW_MODEL_SCORE" ? t.lowModelScore
+        : modelScoreBand === "VERY_LOW_MODEL_SCORE" ? t.veryLowModelScore : null;
 
   const calculatorUsesPrediction = hasAcceptedDiseasePrediction;
   const calculatorPredictionCrop = result?.disease.id
@@ -2594,21 +2614,29 @@ export default function Home() {
           <div className="mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-lg md:p-12">
             <CircleAlert size={32} className="mx-auto text-amber-600" aria-hidden="true" />
             <h2 className="mt-4 text-3xl font-black text-slate-900">
-              {result.is_healthy && !result.is_uncertain
-                ? t.healthyResult
-                : result.is_uncertain || result.uncertain || result.diagnosis_accepted === false || result.diagnosis_suppressed
-                  ? t.uncertainResult
-                  : t.unableIdentify}
+              {hasDisplayablePrediction
+                ? `${getLocalizedDisplayName(result.disease.crop_name || result.top_predictions?.[0]?.crop || "", language)} – ${getCropDiseaseLabel(getLocalizedDisplayName(result.disease.crop_name || result.top_predictions?.[0]?.crop || "", language), getLocalizedDisplayName(result.disease.name || result.top_predictions?.[0]?.condition || result.prediction, language))}`
+                : t.unableIdentify}
             </h2>
+            {hasDisplayablePrediction ? <p className="mt-3 text-sm font-bold uppercase tracking-wide text-amber-800">{t.predictionCandidate}</p> : null}
             <p className="mt-4 text-base leading-7 text-slate-600">
-              {result.is_healthy && !result.is_uncertain
-                ? t.healthyResultNote
-                : result.uncertainty_warning || (language === "ta"
-                  ? "இந்தப் படத்திற்கான ஆதரிக்கப்படும் நோய் கணிப்பு கிடைக்கவில்லை. தெளிவான இலைப் படத்தை முயற்சிக்கவும் அல்லது வேளாண் நிபுணரிடம் ஆலோசிக்கவும்."
-                  : "No supported disease prediction is available for this image. Try a clear leaf photo or consult a qualified agricultural expert.")}
+              {hasDisplayablePrediction
+                ? (modelScoreBand === "LOW_MODEL_SCORE" || modelScoreBand === "VERY_LOW_MODEL_SCORE"
+                  ? t.lowPredictionWarning
+                  : result.uncertainty_warning || t.scoreDisclaimer)
+                : result.uncertainty_warning || t.unableIdentify}
             </p>
+            {hasDisplayablePrediction && <p className="mt-4 text-lg font-extrabold text-slate-900">{t.modelConfidence}: {confidence.toFixed(2)}%{modelScoreBandLabel ? ` · ${modelScoreBandLabel}` : ""}</p>}
             <p className="mt-3 text-sm text-slate-500">{t.scoreDisclaimer}</p>
             <p className="mt-4 text-sm text-slate-500">{diagnosisDisclaimer}</p>
+            {hasDisplayablePrediction && result.top_predictions && result.top_predictions.length > 0 && <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 text-left">
+              <h3 className="text-lg font-bold text-slate-900">{t.topModelPredictions}</h3>
+              <p className="mt-1 text-sm text-slate-600">{result.crop_masked ? t.cropConditionalScoreNote : t.topModelPredictionsNote}</p>
+              <ol className="mt-3 space-y-2">{result.top_predictions.slice(0, 3).map((item, index) => <li key={`${item.class}-${index}`} className="flex justify-between gap-4 rounded-xl bg-slate-50 px-4 py-3 text-left">
+                <span className="font-medium text-slate-800">{index + 1}. {getLocalizedDisplayName(item.display_name || `${item.crop || ""} — ${item.condition || item.class}`, language)}</span>
+                <span className="shrink-0 text-sm font-semibold text-slate-700">{(item.score ?? item.confidence).toFixed(2)}%</span>
+              </li>)}</ol>
+            </div>}
             <button type="button" onClick={resetAnalysis} className="mt-7 rounded-xl border border-green-700 bg-white px-6 py-3 font-bold text-green-800 hover:bg-green-50">{t.analyzeAnotherPlant}</button>
           </div>
         </section>
@@ -2671,6 +2699,7 @@ export default function Home() {
                       <p className="mt-1 text-3xl font-black text-slate-900">
                         {confidence.toFixed(2)}%
                       </p>
+                      {modelScoreBandLabel && <p className="mt-1 text-sm font-bold text-slate-700">{modelScoreBandLabel}</p>}
                     </div>
                     <Info size={25} className="text-[var(--pg-brand-700)]" aria-hidden="true" />
                   </div>
@@ -3448,12 +3477,13 @@ export default function Home() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <h3 className="text-lg font-bold text-slate-900">{item.diagnosis_accepted === true && item.is_healthy !== true
+                          <h3 className="text-lg font-bold text-slate-900">{item.is_healthy !== true && item.crop_name && item.disease_name
                             ? `${getLocalizedDisplayName(item.crop_name, language)} – ${getCropDiseaseLabel(getLocalizedDisplayName(item.crop_name, language), getLocalizedDisplayName(item.disease_name, language))}`
                             : item.is_healthy === true ? t.healthyResult : t.uncertainResult}</h3>
+                          {item.diagnosis_accepted !== true && item.is_healthy !== true && item.disease_name && <p className="mt-1 text-xs font-semibold text-amber-800">{t.predictionCandidate}</p>}
                         </div>
                         <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">
-                          {t.modelConfidence}: {item.confidence === null ? "—" : `${item.confidence.toFixed(2)}%`}
+                          {t.modelConfidence}: {item.confidence === null ? "—" : `${item.confidence.toFixed(2)}%`}{getModelScoreBand(item.confidence) === "HIGHER_MODEL_SCORE" ? ` · ${t.higherModelScore}` : getModelScoreBand(item.confidence) === "MODERATE_MODEL_SCORE" ? ` · ${t.moderateModelScore}` : getModelScoreBand(item.confidence) === "LOW_MODEL_SCORE" ? ` · ${t.lowModelScore}` : getModelScoreBand(item.confidence) === "VERY_LOW_MODEL_SCORE" ? ` · ${t.veryLowModelScore}` : ""}
                         </span>
                       </div>
                       <p className="mt-4 text-xs text-slate-500">
@@ -3477,14 +3507,14 @@ export default function Home() {
             <Modal title={t.historyRecordDetails} onClose={() => setViewedHistory(null)}>
               {viewedHistory.image_url && <PrivateHistoryImage imagePath={viewedHistory.image_url} anonymousUserId={anonymousUserId} alt={viewedHistory.diagnosis_accepted === true && viewedHistory.is_healthy !== true ? `${viewedHistory.crop_name} disease prediction image` : "Unconfirmed prediction image"} width={640} height={440} className="mb-4 max-h-72 w-full rounded-xl bg-slate-50 object-contain" />}
               <dl className="grid gap-3 sm:grid-cols-2">
-                {viewedHistory.diagnosis_accepted === true && viewedHistory.is_healthy !== true && <>
+                {viewedHistory.is_healthy !== true && viewedHistory.crop_name && viewedHistory.disease_name && <>
                   <div><dt className="text-xs text-slate-500">{t.cropLabel}</dt><dd className="font-semibold">{viewedHistory.crop_name}</dd></div>
                   <div><dt className="text-xs text-slate-500">{t.diseaseLabel}</dt><dd className="font-semibold">{viewedHistory.disease_name}</dd></div>
                 </>}
-                <div><dt className="text-xs text-slate-500">{t.modelConfidence}</dt><dd className="font-semibold">{viewedHistory.confidence === null ? "—" : `${viewedHistory.confidence.toFixed(2)}%`}</dd></div>
+                <div><dt className="text-xs text-slate-500">{t.modelConfidence}</dt><dd className="font-semibold">{viewedHistory.confidence === null ? "—" : `${viewedHistory.confidence.toFixed(2)}%`}{getModelScoreBand(viewedHistory.confidence) === "HIGHER_MODEL_SCORE" ? ` · ${t.higherModelScore}` : getModelScoreBand(viewedHistory.confidence) === "MODERATE_MODEL_SCORE" ? ` · ${t.moderateModelScore}` : getModelScoreBand(viewedHistory.confidence) === "LOW_MODEL_SCORE" ? ` · ${t.lowModelScore}` : getModelScoreBand(viewedHistory.confidence) === "VERY_LOW_MODEL_SCORE" ? ` · ${t.veryLowModelScore}` : ""}</dd></div>
                 <div><dt className="text-xs text-slate-500">{t.historyTitle}</dt><dd>{viewedHistory.created_at ? new Date(viewedHistory.created_at).toLocaleString(language === "ta" ? "ta-IN" : "en-US") : "—"}</dd></div>
               </dl>
-              {viewedHistory.diagnosis_accepted !== true && <p role="note" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{viewedHistory.is_healthy === true ? t.healthyResultNote : t.uncertainResult}</p>}
+              {viewedHistory.diagnosis_accepted !== true && <p role="note" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{viewedHistory.is_healthy === true ? t.healthyResultNote : viewedHistory.disease_name ? t.lowPredictionWarning : t.uncertainResult}</p>}
               {viewedHistory.diagnosis_accepted === true && viewedHistory.disease_id && viewedHistoryDetails?.id !== viewedHistory.disease_id && viewedHistoryDetailsErrorId !== viewedHistory.disease_id && <p role="status" className="mt-4 text-sm text-slate-600">{t.directoryDetailsLoading}</p>}
               {viewedHistory.diagnosis_accepted === true && viewedHistory.disease_id && viewedHistoryDetailsErrorId === viewedHistory.disease_id && <p role="alert" className="mt-4 text-sm text-amber-800">{t.directoryDetailsUnavailable}</p>}
               {viewedHistoryDetails && viewedHistoryGuidance && <div className="mt-5 space-y-5 border-t border-slate-200 pt-5">
