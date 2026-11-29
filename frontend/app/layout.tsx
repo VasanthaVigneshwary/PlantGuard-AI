@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./visual-system.css";
+import "./contrast-corrections.css";
 
 export const metadata: Metadata = {
   title: "Plant Guard AI",

@@ -15,6 +15,7 @@ import {
   getGuidanceUnavailableMessage,
 } from "../lib/disease-guidance.mjs";
 import { getDifferentialGuidance } from "../lib/differential-guidance.mjs";
+import { getCropDiseaseLabel, isAcceptedDiseasePrediction } from "../lib/prediction-display.mjs";
 import { Badge, Button, Card, ConfirmationDialog, Modal, Navbar } from "../components/ui";
 import { getAnonymousUserId } from "../lib/anonymous-session.mjs";
 import {
@@ -499,15 +500,14 @@ const translations: Record<Language, Record<string, string>> = {
     confidence: "Model Score",
     guidance: "Guidance",
     detectedCondition: "Detected Condition",
-    candidateCondition: "Model's Candidate Classification",
-    candidateCrop: "Candidate crop class:",
     healthyResult: "No disease detected — the leaf may be healthy.",
     possibleHealthyCrop: "Possible healthy leaf from:",
     healthyResultNote: "This model cannot confirm that a leaf is healthy. If you can still see symptoms, try another clear photo or ask a qualified agricultural expert.",
-    uncertainResult: "Unable to identify reliably",
-    modelCandidateLabel: "Model class candidate:",
+    uncertainResult: "No reliable prediction available",
+    unableIdentify: "Unable to identify this image",
     uncertainResultNote: "The model does not include both healthy and diseased classes for this crop, so it cannot distinguish them reliably. Try a clear single-leaf photo or consult a qualified agricultural expert.",
     modelConfidence: "Raw Model Score (Not Calibrated)",
+    scoreDisclaimer: "Raw model scores are not calibrated probabilities and do not confirm a diagnosis.",
     topModelPredictions: "Top 3 model scores",
     topModelPredictionsNote: "These are uncalibrated model scores, not probabilities.",
     fieldAccuracyNotice: "A recent field-validation split scored 17.9% top-1 on 268 images across 17 classes. Field performance is weak; this limited check is not a performance guarantee.",
@@ -548,7 +548,7 @@ const translations: Record<Language, Record<string, string>> = {
     enteredQuantity: "Entered quantity",
     convertedQuantity: "Converted amount for this rate",
     squareFeet: "Area in square feet",
-    candidateCalculation: "This estimate uses the model's candidate disease prediction. Confirm the disease and follow the current product label before applying any treatment.",
+    candidateCalculation: "This estimate uses the current AI crop and disease prediction. Verify the disease and follow the current product label before applying treatment.",
     manualCalculation: "This estimate uses the selected knowledge-base disease entry. Confirm that it matches the crop before applying treatment.",
     wholePlantCount: "Enter a whole number of plants.",
     modeRateUnavailable: "No verified application rate is available for this quantity mode. Do not convert between area and plant count without a verified rule.",
@@ -771,15 +771,14 @@ const translations: Record<Language, Record<string, string>> = {
     confidence: "மாதிரி மதிப்பெண்",
     guidance: "வழிகாட்டல்",
     detectedCondition: "கண்டறியப்பட்ட நிலை",
-    candidateCondition: "மாதிரியின் சாத்தியமான வகைப்பாடு",
-    candidateCrop: "சாத்தியமான பயிர் வகுப்பு:",
     healthyResult: "நோய் கண்டறியப்படவில்லை — இலை ஆரோக்கியமாக இருக்கலாம்.",
     possibleHealthyCrop: "ஆரோக்கியமாக இருக்கக்கூடிய இலை:",
     healthyResultNote: "இந்த மாதிரி இலை ஆரோக்கியமானது என்பதை உறுதிப்படுத்த முடியாது. அறிகுறிகள் தொடர்ந்து தெரிந்தால், தெளிவான மற்றொரு படத்தை முயற்சிக்கவும் அல்லது தகுதியான வேளாண் நிபுணரிடம் ஆலோசனை பெறவும்.",
-    uncertainResult: "நம்பகமாக அடையாளம் காண முடியவில்லை",
-    modelCandidateLabel: "மாதிரியின் சாத்தியமான வகுப்பு:",
+    uncertainResult: "நம்பகமான கணிப்பு கிடைக்கவில்லை",
+    unableIdentify: "இந்தப் படத்தை அடையாளம் காண முடியவில்லை",
     uncertainResultNote: "இந்தப் பயிருக்கான ஆரோக்கியமான மற்றும் நோயுற்ற வகுப்புகள் இரண்டும் மாதிரியில் இல்லை; எனவே அவற்றை நம்பகமாக வேறுபடுத்த முடியாது. ஒரு இலையின் தெளிவான படத்தை முயற்சிக்கவும் அல்லது தகுதியான வேளாண் நிபுணரிடம் ஆலோசனை பெறவும்.",
     modelConfidence: "மாதிரியின் மூல மதிப்பெண் (அளவுத்திருத்தம் செய்யப்படவில்லை)",
+    scoreDisclaimer: "மாதிரியின் மூல மதிப்பெண்கள் அளவுத்திருத்தம் செய்யப்பட்ட நிகழ்தகவுகள் அல்ல; நோயறிதலையும் உறுதிப்படுத்துவதில்லை.",
     topModelPredictions: "முதல் 3 மாதிரி மதிப்பெண்கள்",
     topModelPredictionsNote: "இவை அளவுத்திருத்தம் செய்யப்படாத மாதிரி மதிப்பெண்கள்; நிகழ்தகவுகள் அல்ல.",
     fieldAccuracyNotice: "17 வகுப்புகளை உள்ளடக்கிய 268 களச் சரிபார்ப்புப் படங்களில் சமீபத்திய top-1 மதிப்பெண் 17.9% ஆக இருந்தது. களச் செயல்திறன் குறைவாக உள்ளது; இது வரையறுக்கப்பட்ட சோதனை மட்டுமே, செயல்திறன் உறுதி அல்ல.",
@@ -820,7 +819,7 @@ const translations: Record<Language, Record<string, string>> = {
     enteredQuantity: "உள்ளிட்ட அளவு",
     convertedQuantity: "இந்த வீதத்திற்கான மாற்றிய அளவு",
     squareFeet: "சதுர அடியில் பரப்பளவு",
-    candidateCalculation: "இந்த மதிப்பீடு மாதிரியின் சாத்தியமான நோய் கணிப்பைப் பயன்படுத்துகிறது. சிகிச்சை செய்வதற்கு முன் நோயை உறுதிப்படுத்தி, தற்போதைய தயாரிப்பு லேபிளைப் பின்பற்றவும்.",
+    candidateCalculation: "இந்த மதிப்பீடு தற்போதைய AI பயிர் மற்றும் நோய் கணிப்பைப் பயன்படுத்துகிறது. சிகிச்சைக்கு முன் நோயை உறுதிப்படுத்தி, தயாரிப்பு லேபிளைப் பின்பற்றவும்.",
     manualCalculation: "இந்த மதிப்பீடு தேர்ந்தெடுத்த அறிவுத் தரவுத்தள நோய் பதிவைப் பயன்படுத்துகிறது. சிகிச்சைக்கு முன் அது பயிருடன் பொருந்துகிறதா என்பதை உறுதிப்படுத்தவும்.",
     wholePlantCount: "தாவரங்களின் முழு எண்ணிக்கையை உள்ளிடவும்.",
     modeRateUnavailable: "இந்த அளவு முறைக்கு சரிபார்க்கப்பட்ட பயன்பாட்டு வீதம் இல்லை. சரிபார்க்கப்பட்ட விதியின்றி பரப்பளவையும் தாவர எண்ணிக்கையையும் மாற்ற வேண்டாம்.",
@@ -1169,7 +1168,7 @@ export default function Home() {
   }, [directoryDisease]);
 
   useEffect(() => {
-    if (!viewedHistory?.disease_id) {
+    if (viewedHistory?.diagnosis_accepted !== true || viewedHistory.is_healthy === true || !viewedHistory.disease_id) {
       return;
     }
     let active = true;
@@ -1182,7 +1181,7 @@ export default function Home() {
       .then((data) => { if (active) { setViewedHistoryDetails(data); setViewedHistoryDetailsErrorId(null); } })
       .catch(() => { if (active) setViewedHistoryDetailsErrorId(viewedHistory.disease_id); })
     return () => { active = false; };
-  }, [viewedHistory?.id, viewedHistory?.disease_id]);
+  }, [viewedHistory?.id, viewedHistory?.disease_id, viewedHistory?.diagnosis_accepted, viewedHistory?.is_healthy]);
 
   useEffect(() => {
     if (!anonymousSessionReady) {
@@ -1777,8 +1776,9 @@ export default function Home() {
     setSelectedRateId(null);
   };
 
-  const calculatorUsesPrediction = result?.disease.id !== null
-    && result?.disease.id === calculatorDiseaseId;
+  const hasAcceptedDiseasePrediction = isAcceptedDiseasePrediction(result);
+
+  const calculatorUsesPrediction = hasAcceptedDiseasePrediction;
   const calculatorPredictionCrop = result?.disease.id
     ? calculatorDiseases.find((disease) => disease.id === result.disease.id)?.crop_name
       ?? result.disease.crop_name
@@ -2133,7 +2133,7 @@ export default function Home() {
     : null;
 
   const displayableDiseaseGuidance = result ? getDisplayableDiseaseGuidance(result) : null;
-  const diseaseInfo: DatabaseDiseaseInfo | null = displayableDiseaseGuidance
+  const diseaseInfo: DatabaseDiseaseInfo = displayableDiseaseGuidance
     ? {
         about: displayableDiseaseGuidance.about,
         symptoms: displayableDiseaseGuidance.symptoms,
@@ -2144,7 +2144,7 @@ export default function Home() {
     : null;
 
   const noVerifiedGuidance = getGuidanceUnavailableMessage(language);
-  const differentialGuidance = result && result.diagnosis_suppressed !== true
+  const differentialGuidance = result && hasAcceptedDiseasePrediction
     ? getDifferentialGuidance(result.top_predictions)
     : [];
   const diagnosisDisclaimer = language === "ta"
@@ -2157,7 +2157,7 @@ export default function Home() {
     treatments: directoryDetails.treatments,
     prevention: directoryDetails.prevention,
   }) : null;
-  const viewedHistoryGuidance = viewedHistoryDetails && viewedHistory && viewedHistoryDetails.id === viewedHistory.disease_id
+  const viewedHistoryGuidance = viewedHistoryDetails && viewedHistory && viewedHistory.diagnosis_accepted === true && viewedHistory.is_healthy !== true && viewedHistoryDetails.id === viewedHistory.disease_id
     ? getDisplayableDiseaseGuidance({
         disease: viewedHistoryDetails,
         symptoms: viewedHistoryDetails.symptoms,
@@ -2165,7 +2165,7 @@ export default function Home() {
         treatments: viewedHistoryDetails.treatments,
         prevention: viewedHistoryDetails.prevention,
         diagnosis_accepted: viewedHistory.diagnosis_accepted === true,
-        is_healthy: viewedHistory.is_healthy === true,
+        is_healthy: false,
         confidence_tier: viewedHistory.confidence_tier,
       })
     : null;
@@ -2436,8 +2436,8 @@ export default function Home() {
                 <div className="mx-auto mt-5 max-w-md text-left">
                   <label htmlFor="prediction-crop" className="mb-2 block text-sm font-bold text-slate-700">{t.predictionCropLabel}</label>
                   <select id="prediction-crop" value={selectedPredictionCrop} onChange={(event) => setSelectedPredictionCrop(event.target.value)} className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-800">
-                    <option value="">{t.predictionCropAuto}</option>
-                    {predictionCrops.map((crop) => <option key={crop.name} value={crop.name}>{getLocalizedDisplayName(crop.name, language)} ({crop.class_count})</option>)}
+                    <option value="" disabled hidden>{t.predictionCropAuto}</option>
+                    {predictionCrops.map((crop) => <option key={crop.name} value={crop.name}>{getLocalizedDisplayName(crop.name, language)}</option>)}
                   </select>
                   <p className="mt-2 text-xs leading-5 text-slate-500">{t.predictionCropHelp}</p>
                 </div>
@@ -2589,7 +2589,32 @@ export default function Home() {
       </section>
 
       {/* RESULT */}
-      {result && diseaseData && diseaseInfo && (
+      {result && !hasAcceptedDiseasePrediction && (
+        <section id="result" ref={resultSectionRef} className="pg-result-panel scroll-mt-24 bg-slate-100 px-5 py-16" role="status" aria-live="polite">
+          <div className="mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-lg md:p-12">
+            <CircleAlert size={32} className="mx-auto text-amber-600" aria-hidden="true" />
+            <h2 className="mt-4 text-3xl font-black text-slate-900">
+              {result.is_healthy && !result.is_uncertain
+                ? t.healthyResult
+                : result.is_uncertain || result.uncertain || result.diagnosis_accepted === false || result.diagnosis_suppressed
+                  ? t.uncertainResult
+                  : t.unableIdentify}
+            </h2>
+            <p className="mt-4 text-base leading-7 text-slate-600">
+              {result.is_healthy && !result.is_uncertain
+                ? t.healthyResultNote
+                : result.uncertainty_warning || (language === "ta"
+                  ? "இந்தப் படத்திற்கான ஆதரிக்கப்படும் நோய் கணிப்பு கிடைக்கவில்லை. தெளிவான இலைப் படத்தை முயற்சிக்கவும் அல்லது வேளாண் நிபுணரிடம் ஆலோசிக்கவும்."
+                  : "No supported disease prediction is available for this image. Try a clear leaf photo or consult a qualified agricultural expert.")}
+            </p>
+            <p className="mt-3 text-sm text-slate-500">{t.scoreDisclaimer}</p>
+            <p className="mt-4 text-sm text-slate-500">{diagnosisDisclaimer}</p>
+            <button type="button" onClick={resetAnalysis} className="mt-7 rounded-xl border border-green-700 bg-white px-6 py-3 font-bold text-green-800 hover:bg-green-50">{t.analyzeAnotherPlant}</button>
+          </div>
+        </section>
+      )}
+
+      {result && diseaseData && hasAcceptedDiseasePrediction && (
         <section
           id="result"
           ref={resultSectionRef}
@@ -2621,21 +2646,14 @@ export default function Home() {
                 </div>
 
                 <p className="mt-5 text-sm font-bold uppercase tracking-widest text-green-100">
-                  {t.candidateCondition}
+                  {t.detectedCondition}
                 </p>
 
                 <h2 className="mt-2 text-4xl font-black md:text-5xl">
-                  {(result.uncertain ?? result.is_uncertain)
-                    ? t.uncertainResult
-                    : result.is_healthy ? t.healthyResult : diseaseData.disease}
+                  {diseaseData.plant} – {getCropDiseaseLabel(diseaseData.plant, diseaseData.disease)}
                 </h2>
 
-                <p className="mt-4 text-lg text-green-50">
-                  {result.is_healthy && !result.is_uncertain ? t.possibleHealthyCrop : t.candidateCrop}{" "}
-                  <span className="font-bold">
-                    {diseaseData.plant}
-                  </span>
-                </p>
+                <p className="mt-4 text-lg text-green-50">{diagnosisDisclaimer}</p>
 
               </div>
 
@@ -2680,16 +2698,6 @@ export default function Home() {
                     </p>
                   )}
                   </div>
-                  {result.is_uncertain && (
-                    <p className="mt-2 text-sm font-medium text-slate-700">
-                      {t.modelCandidateLabel} {diseaseData.disease}
-                    </p>
-                  )}
-                  {result.is_healthy && !result.is_uncertain && (
-                    <p className="mt-2 text-sm font-medium text-amber-800">
-                      {t.healthyResultNote}
-                    </p>
-                  )}
                   {result.history_warning && (
                     <p className="mt-2 text-sm text-amber-700">{result.history_warning}</p>
                   )}
@@ -3022,7 +3030,8 @@ export default function Home() {
                   <label className="block font-semibold">
                     {t.selectCrop}
                     <select
-                      value={activeCalculatorCrop}
+                      value={calculatorUsesPrediction ? calculatorPredictionCrop : activeCalculatorCrop}
+                      disabled={calculatorUsesPrediction}
                       onChange={(event) => {
                         const nextCrop = event.target.value;
                         const nextDisease = calculatorDiseases.find((disease) => disease.crop_name === nextCrop);
@@ -3042,7 +3051,8 @@ export default function Home() {
                   <label className="block font-semibold">
                     {t.selectDisease}
                     <select
-                      value={calculatorDiseaseId ?? ""}
+                      value={calculatorUsesPrediction ? result.disease.id ?? "" : calculatorDiseaseId ?? ""}
+                      disabled={calculatorUsesPrediction}
                       onChange={(event) => {
                         const nextDiseaseId = Number(event.target.value);
                         setCalculatorDiseaseId(Number.isInteger(nextDiseaseId) && nextDiseaseId > 0 ? nextDiseaseId : null);
@@ -3427,7 +3437,9 @@ export default function Home() {
                       <PrivateHistoryImage
                         imagePath={item.image_url}
                         anonymousUserId={anonymousUserId}
-                        alt={`Saved plant image for ${item.disease_name} prediction`}
+                        alt={item.diagnosis_accepted === true && item.is_healthy !== true
+                          ? `Saved plant image for ${item.crop_name} disease prediction`
+                          : "Saved plant image from an unconfirmed prediction"}
                         width={80}
                         height={80}
                         className="h-20 w-20 shrink-0 rounded-xl object-cover"
@@ -3436,9 +3448,9 @@ export default function Home() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <h3 className="text-lg font-bold text-slate-900">{item.disease_name}</h3>
-                          <p className="mt-1 text-sm text-slate-600">{item.crop_name}</p>
-                          {item.diagnosis_accepted !== true && <p className="mt-1 text-xs font-bold text-amber-800">{language === "ta" ? "உறுதிப்படுத்தப்படாத மாதிரி வேட்பாளர்" : "Unconfirmed model candidate"}</p>}
+                          <h3 className="text-lg font-bold text-slate-900">{item.diagnosis_accepted === true && item.is_healthy !== true
+                            ? `${getLocalizedDisplayName(item.crop_name, language)} – ${getCropDiseaseLabel(getLocalizedDisplayName(item.crop_name, language), getLocalizedDisplayName(item.disease_name, language))}`
+                            : item.is_healthy === true ? t.healthyResult : t.uncertainResult}</h3>
                         </div>
                         <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">
                           {t.modelConfidence}: {item.confidence === null ? "—" : `${item.confidence.toFixed(2)}%`}
@@ -3450,8 +3462,8 @@ export default function Home() {
                           : "—"}
                       </p>
                       <div className="mt-4 flex flex-wrap gap-2">
-                        <Button variant="secondary" type="button" onClick={() => setViewedHistory(item)} aria-label={`${t.historyView}: ${item.disease_name}`}><Eye size={16} aria-hidden="true" />{t.historyView}</Button>
-                        <Button variant="danger" type="button" onClick={() => setHistoryDeleteCandidate(item)} aria-label={`${t.historyDelete}: ${item.disease_name}`}><Trash2 size={16} aria-hidden="true" />{t.historyDelete}</Button>
+                        <Button variant="secondary" type="button" onClick={() => setViewedHistory(item)} aria-label={`${t.historyView}: ${item.diagnosis_accepted === true && item.is_healthy !== true ? `${item.crop_name} ${item.disease_name}` : t.uncertainResult}`}><Eye size={16} aria-hidden="true" />{t.historyView}</Button>
+                        <Button variant="danger" type="button" onClick={() => setHistoryDeleteCandidate(item)} aria-label={`${t.historyDelete}: ${item.diagnosis_accepted === true && item.is_healthy !== true ? `${item.crop_name} ${item.disease_name}` : t.uncertainResult}`}><Trash2 size={16} aria-hidden="true" />{t.historyDelete}</Button>
                       </div>
                     </div>
                   </div>
@@ -3463,16 +3475,18 @@ export default function Home() {
           {historyActionError && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{historyActionError}</p>}
           {viewedHistory && (
             <Modal title={t.historyRecordDetails} onClose={() => setViewedHistory(null)}>
-              {viewedHistory.image_url && <PrivateHistoryImage imagePath={viewedHistory.image_url} anonymousUserId={anonymousUserId} alt={`${viewedHistory.crop_name} ${viewedHistory.disease_name}`} width={640} height={440} className="mb-4 max-h-72 w-full rounded-xl bg-slate-50 object-contain" />}
+              {viewedHistory.image_url && <PrivateHistoryImage imagePath={viewedHistory.image_url} anonymousUserId={anonymousUserId} alt={viewedHistory.diagnosis_accepted === true && viewedHistory.is_healthy !== true ? `${viewedHistory.crop_name} disease prediction image` : "Unconfirmed prediction image"} width={640} height={440} className="mb-4 max-h-72 w-full rounded-xl bg-slate-50 object-contain" />}
               <dl className="grid gap-3 sm:grid-cols-2">
-                <div><dt className="text-xs text-slate-500">{t.cropLabel}</dt><dd className="font-semibold">{viewedHistory.crop_name}</dd></div>
-                <div><dt className="text-xs text-slate-500">{t.diseaseLabel}</dt><dd className="font-semibold">{viewedHistory.disease_name}</dd></div>
+                {viewedHistory.diagnosis_accepted === true && viewedHistory.is_healthy !== true && <>
+                  <div><dt className="text-xs text-slate-500">{t.cropLabel}</dt><dd className="font-semibold">{viewedHistory.crop_name}</dd></div>
+                  <div><dt className="text-xs text-slate-500">{t.diseaseLabel}</dt><dd className="font-semibold">{viewedHistory.disease_name}</dd></div>
+                </>}
                 <div><dt className="text-xs text-slate-500">{t.modelConfidence}</dt><dd className="font-semibold">{viewedHistory.confidence === null ? "—" : `${viewedHistory.confidence.toFixed(2)}%`}</dd></div>
                 <div><dt className="text-xs text-slate-500">{t.historyTitle}</dt><dd>{viewedHistory.created_at ? new Date(viewedHistory.created_at).toLocaleString(language === "ta" ? "ta-IN" : "en-US") : "—"}</dd></div>
               </dl>
-              {viewedHistory.diagnosis_accepted !== true && <p role="note" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{language === "ta" ? "இது உறுதிப்படுத்தப்படாத மாதிரி வேட்பாளர். சிகிச்சைக்கு முன் நோயை உறுதிப்படுத்தவும்; பூச்சிக்கொல்லி அளவுகள் வழங்கப்படாது." : "This is an unconfirmed model candidate. Confirm the disease before treatment; pesticide rates are withheld."}</p>}
-              {viewedHistory.disease_id && viewedHistoryDetails?.id !== viewedHistory.disease_id && viewedHistoryDetailsErrorId !== viewedHistory.disease_id && <p role="status" className="mt-4 text-sm text-slate-600">{t.directoryDetailsLoading}</p>}
-              {viewedHistory.disease_id && viewedHistoryDetailsErrorId === viewedHistory.disease_id && <p role="alert" className="mt-4 text-sm text-amber-800">{t.directoryDetailsUnavailable}</p>}
+              {viewedHistory.diagnosis_accepted !== true && <p role="note" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{viewedHistory.is_healthy === true ? t.healthyResultNote : t.uncertainResult}</p>}
+              {viewedHistory.diagnosis_accepted === true && viewedHistory.disease_id && viewedHistoryDetails?.id !== viewedHistory.disease_id && viewedHistoryDetailsErrorId !== viewedHistory.disease_id && <p role="status" className="mt-4 text-sm text-slate-600">{t.directoryDetailsLoading}</p>}
+              {viewedHistory.diagnosis_accepted === true && viewedHistory.disease_id && viewedHistoryDetailsErrorId === viewedHistory.disease_id && <p role="alert" className="mt-4 text-sm text-amber-800">{t.directoryDetailsUnavailable}</p>}
               {viewedHistoryDetails && viewedHistoryGuidance && <div className="mt-5 space-y-5 border-t border-slate-200 pt-5">
                 <section><h3 className="font-bold">{t.aboutCondition}</h3><p className="mt-1 text-sm text-slate-700">{viewedHistoryGuidance.about || t.directoryDetailsUnavailable}</p>{viewedHistoryGuidance.about && <SourceCitation source={viewedHistoryDetails.source} language={language} />}</section>
                 <section><h3 className="font-bold">{t.commonSymptoms}</h3>{viewedHistoryGuidance.symptoms.length ? <ul className="mt-1 list-disc pl-5 text-sm">{viewedHistoryGuidance.symptoms.map((item) => <li key={item.id}>{item.name}{item.description ? ` — ${item.description}` : ""}<SourceCitation source={item.source} language={language} /></li>)}</ul> : <p className="mt-1 text-sm text-slate-500">{t.directoryDetailsUnavailable}</p>}</section>
@@ -3974,13 +3988,13 @@ export default function Home() {
                 <div
                   className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 ${
                     message.sender === "user"
-                      ? "rounded-br-md bg-green-700 text-white"
+                      ? "pg-chat-user-message rounded-br-md bg-green-700 text-white"
                       : "rounded-bl-md bg-white text-slate-700 shadow-sm"
                   }`}
                 >
                   {message.sender === "bot" && message.text === t.chatThinking ? <span className="inline-flex items-center gap-2"><LoaderCircle size={15} className="animate-spin" aria-hidden="true" />{message.text}</span> : message.text}
                   {message.sender === "bot" && message.sources?.map((source, sourceIndex) => <SourceCitation key={`${source.url}-${sourceIndex}`} source={source} language={language} />)}
-                  {message.createdAt && <time className={`mt-1 block text-[10px] ${message.sender === "user" ? "text-green-100" : "text-slate-400"}`} dateTime={new Date(message.createdAt).toISOString()}>{new Date(message.createdAt).toLocaleTimeString(language === "ta" ? "ta-IN" : "en-IN", { hour: "numeric", minute: "2-digit" })}</time>}
+                  {message.createdAt && <time className={`mt-1 block text-[10px] ${message.sender === "user" ? "pg-chat-user-time text-green-100" : "text-slate-400"}`} dateTime={new Date(message.createdAt).toISOString()}>{new Date(message.createdAt).toLocaleTimeString(language === "ta" ? "ta-IN" : "en-IN", { hour: "numeric", minute: "2-digit" })}</time>}
                 </div>
 
               </div>

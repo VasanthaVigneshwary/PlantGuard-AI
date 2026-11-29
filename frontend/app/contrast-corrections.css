@@ -1,0 +1,62 @@
+/* High contrast states for controls and messages in both theme modes. */
+:root {
+  --pg-control-border: #9aa99a;
+  --pg-control-placeholder: #667567;
+}
+
+.pg-app :where(input, select, textarea) {
+  border-color: var(--pg-control-border);
+}
+
+.pg-app :where(input, textarea)::placeholder {
+  color: var(--pg-control-placeholder);
+  opacity: 1;
+}
+
+.pg-app :where(select option) {
+  background: #fffef9;
+  color: #20362a;
+}
+
+.pg-app :where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+  cursor: not-allowed;
+}
+
+:root[data-theme="dark"] {
+  --pg-control-border: #9eab91;
+  --pg-control-placeholder: #d0d9c5;
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] .pg-app :where(input, select, textarea) {
+  background-color: #465642;
+  color: #fff9e9;
+}
+
+:root[data-theme="dark"] .pg-app :where(select option) {
+  background: #465642;
+  color: #fff9e9;
+}
+
+:root[data-theme="dark"] .pg-app :where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+  color: #d6ddcc;
+  opacity: 0.72;
+}
+
+/* The dark palette remaps green-700 for text too; set the user bubble itself
+   explicitly so its white text always sits on a dark, readable surface. */
+:root[data-theme="dark"] .pg-chat-panel .pg-chat-user-message {
+  border: 1px solid #91b982;
+  background: #315c3a;
+  color: #fffef8;
+}
+
+:root[data-theme="dark"] .pg-chat-panel .pg-chat-user-time {
+  color: #e7efdc;
+}
+
+:root[data-theme="dark"] .pg-chat-panel .rounded-bl-md {
+  border: 1px solid #829078;
+  background: #465642;
+  color: #fff9e9;
+}
