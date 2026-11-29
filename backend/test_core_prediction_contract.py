@@ -104,6 +104,52 @@ class CorePredictionContractTests(unittest.TestCase):
                     self.assertTrue(result["single_class_disclaimer"])
                     self.assertFalse(result["diagnosis_accepted"])
 
+    def test_successful_prediction_gate_accepts_clear_supported_class(self):
+        probabilities = np.full(38, 0.02 / 36, dtype=np.float32)
+        probabilities[29] = 0.96
+        probabilities[32] = 0.02
+        probabilities /= probabilities.sum()
+
+        class FakeSession:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "input"})()]
+
+            def run(self, _outputs, _inputs):
+                return [np.log(probabilities)[None, :]]
+
+        with patch.object(predict, "get_inference_session", return_value=FakeSession()):
+            result = predict.predict_disease(self.image_path, top_k=3)
+
+        self.assertEqual(result["disease"], "Tomato___Early_blight")
+        self.assertEqual(result["confidence_tier"], "HIGH_CONFIDENCE")
+        self.assertEqual(result["diagnosis_action"], "ACCEPT_PREDICTION")
+        self.assertTrue(result["diagnosis_accepted"])
+        self.assertFalse(result["diagnosis_suppressed"])
+        self.assertEqual(len(result["top_predictions"]), 3)
+
+    def test_rejected_prediction_gate_suppresses_low_score_candidate(self):
+        probabilities = np.full(38, 0.06 / 36, dtype=np.float32)
+        probabilities[29] = 0.84
+        probabilities[32] = 0.10
+        probabilities /= probabilities.sum()
+
+        class FakeSession:
+            def get_inputs(self):
+                return [type("Input", (), {"name": "input"})()]
+
+            def run(self, _outputs, _inputs):
+                return [np.log(probabilities)[None, :]]
+
+        with patch.object(predict, "get_inference_session", return_value=FakeSession()):
+            result = predict.predict_disease(self.image_path, top_k=3)
+
+        self.assertEqual(result["disease"], "Tomato___Early_blight")
+        self.assertEqual(result["confidence_tier"], "LOW_CONFIDENCE_OOD")
+        self.assertEqual(result["diagnosis_action"], "REJECT_PREDICTION")
+        self.assertFalse(result["diagnosis_accepted"])
+        self.assertTrue(result["diagnosis_suppressed"])
+        self.assertTrue(result["is_uncertain"])
+
     def test_crop_selection_masks_top_predictions_and_marks_conditional_scores(self):
         probabilities = np.full(38, 0.001, dtype=np.float32)
         probabilities[29] = 0.70
