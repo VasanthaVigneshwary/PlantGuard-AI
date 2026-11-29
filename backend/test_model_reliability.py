@@ -95,7 +95,7 @@ class ModelReliabilityTests(unittest.TestCase):
 
             def run(self, _outputs, _inputs):
                 logits = np.zeros((1, 38), dtype=np.float32)
-                logits[0, self.output_index] = 8.0
+                logits[0, self.output_index] = 12.0
                 return [logits]
 
         with tempfile.TemporaryDirectory() as directory:
@@ -104,8 +104,8 @@ class ModelReliabilityTests(unittest.TestCase):
             for index, expected_label, expected_health, expected_tier, expected_single in (
                 (37, "Tomato___healthy", True, "HIGH_CONFIDENCE", False),
                 (29, "Tomato___Early_blight", False, "HIGH_CONFIDENCE", False),
-                (4, "Blueberry___healthy", True, "HIGH_CONFIDENCE", True),
-                (15, "Orange___Haunglongbing_(Citrus_greening)", False, "HIGH_CONFIDENCE", True),
+                (4, "Blueberry___healthy", True, "MODERATE_AMBIGUOUS", True),
+                (15, "Orange___Haunglongbing_(Citrus_greening)", False, "MODERATE_AMBIGUOUS", True),
             ):
                 with patch.object(prediction, "get_inference_session", return_value=FakeSession(index)):
                     result = prediction.predict_disease(image_path)
@@ -113,7 +113,8 @@ class ModelReliabilityTests(unittest.TestCase):
                 self.assertEqual(result["disease"], expected_label)
                 self.assertEqual(result["is_healthy"], expected_health)
                 self.assertEqual(result["confidence_tier"], expected_tier)
-                self.assertFalse(result["is_uncertain"])
+                self.assertEqual(result["is_uncertain"], expected_tier != "HIGH_CONFIDENCE")
+                self.assertEqual(result["diagnosis_accepted"], expected_tier == "HIGH_CONFIDENCE")
                 self.assertEqual(result["is_single_class_crop"], expected_single)
                 if expected_single:
                     self.assertIn("cannot rule out other diseases", result["single_class_disclaimer"])

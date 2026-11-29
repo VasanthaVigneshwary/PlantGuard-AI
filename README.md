@@ -70,6 +70,7 @@ From the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe backend\test_model.py
+\.venv\Scripts\python.exe backend\run_tracked_tests.py
 .\.venv\Scripts\python.exe -m unittest backend.test_api_endpoints -v
 .\.venv\Scripts\python.exe backend\audit_knowledge_base.py
 .\.venv\Scripts\python.exe -m unittest backend.test_knowledge_base_audit -v

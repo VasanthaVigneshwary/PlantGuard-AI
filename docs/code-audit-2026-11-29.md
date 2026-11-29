@@ -21,9 +21,10 @@
 ## Verification
 
 - Passed: Python bytecode compilation for the changed backend modules and tests; `git diff --check`.
-- Passed: five focused crop/confidence prediction contract tests, four disease-knowledge lookup tests, and four rate-limiter tests (13 total). These do not exercise a real HTTP upload transaction.
+- Passed: all 104 tests in 14 Git-tracked backend unittest modules, run with `backend/run_tracked_tests.py`. This includes the API `TestClient` endpoint tests and model prediction contract tests. Database writes in API unit tests are mocked; the local end-to-end verification separately exercised an actual upload, inference, PostgreSQL guidance lookup, prediction save, and history retrieval, then removed its test history row.
 - Passed: frontend Node test suite (23/23), TypeScript type check, and Next.js production build.
-- FastAPI `TestClient` requests remain unverified: the local installed Starlette/httpx combination emits a deprecation warning and hangs even on a health-route request. An attempted combined run was stopped after it stalled. Consequently, the complete upload-to-history HTTP workflow and ASGI middleware behavior need verification in a compatible test environment.
+- Rechecked: FastAPI `TestClient` health returns HTTP 200, and all 34 tests in `backend/test_api_endpoints.py` pass with the installed FastAPI 0.141.1, Starlette 1.6.0, and httpx 0.28.1. Starlette still emits a deprecation warning recommending `httpx2`; it no longer hangs in this environment. The upload-to-history test workflow uses mocked database calls, so it is not a substitute for production-database E2E verification.
+- Test discovery is now import-safe for the legacy database smoke script: `backend/test_db.py` opens a database only when run directly. The tracked-test runner ignores untracked scratch scripts.
 - Passed: frontend ESLint after correcting the private-image component's effect state update.
 - The production server started successfully, but browser E2E could not run: browser access is unavailable in this chat, so no browser UI interaction was made. No user-specific Chrome window was opened.
 - Docker image build was not run because the Docker CLI is unavailable in this environment. No production deployment was attempted.
