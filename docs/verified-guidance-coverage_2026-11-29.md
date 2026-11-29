@@ -2,11 +2,11 @@
 
 ## Scope and evidence
 
-This is a read-only coverage snapshot after applying the additive maize common
-rust and potato late blight migrations, including one formulation-specific
-potato label-rate migration, to the local `plant_guard_ai` database. The new
-migrations were applied twice successfully to check idempotence. The disease
-API and chatbot returned source-backed content for the affected records.
+This is a read-only coverage snapshot after applying additive maize common rust
+and potato early/late blight migrations, including one formulation-specific
+potato late blight label-rate migration, to the local `plant_guard_ai` database.
+The guidance migrations were applied repeatedly to check idempotence. The
+disease API and chatbot returned source-backed content for the affected records.
 
 The TNAU source used for this entry is [Maize: Common Rust
 (*Puccinia sorghi*)](https://agritech.tnau.ac.in/crop_protection/maize_disease_new/maize_4.html),
@@ -52,6 +52,18 @@ appear alongside the formulation and source in the website. The record is
 source-verified against the primary label; it has not received independent
 local expert review and must not be generalized to other formulations.
 
+The potato early blight entry uses TNAU's [Potato: Early Blight page
+(Alternaria solani)](https://agritech.tnau.ac.in/crop_protection/crop_prot_crop%20diseases_veg_potato_2.html).
+Search-indexed page content accessed on 2026-11-29 supports characteristic
+concentric lesions, pathogen and spread information, and the use of disease-free
+seed tubers and removal of infected debris. Its chemical suggestions were
+excluded because no current exact product label or local registration review
+was completed. The entry adds one description, three symptoms, two
+cause/spread facts, two prevention measures, and one cultural treatment. The
+page timed out on direct open during this verification; claims were checked
+against the indexed TNAU result. Recheck the page directly before independent
+expert review.
+
 ## Current database audit
 
 `backend/audit_knowledge_base.py` ran read-only and reported:
@@ -62,10 +74,10 @@ local expert review and must not be generalized to other formulations.
 - 31 application-rate rows exist; 27 fail the provenance audit. The four
   remaining rows are three source-backed biological records and one exact
   formulation-specific chemical rate sourced from the PPQS primary label.
-- Source-backed disease guidance has been added for six labels so far: Tomato
+- Source-backed disease guidance has been added for seven labels so far: Tomato
   Early Blight, Tomato Late Blight, Tomato Leaf Mold, Tomato Septoria Leaf
-  Spot, Corn Common Rust, and Potato Late Blight. Unverified entries for other
-  labels remain withheld by the application.
+  Spot, Corn Common Rust, Potato Early Blight, and Potato Late Blight.
+  Unverified entries for other labels remain withheld by the application.
 
 The chat API returns claim-specific source citations and calculates supported
 per-acre or per-hectare rates, converting between those area units when needed.
@@ -75,14 +87,17 @@ exists.
 
 ## Verification performed
 
-- Tracked backend suite: 107 tests passed.
+- Tracked backend suite: 107 tests passed after this migration.
 - Frontend production build: compiled, TypeScript checks completed, and static
   pages generated.
-- Local source migrations: applied twice successfully.
+- Local source migrations: potato early blight migration applied twice
+  successfully to check idempotence.
 - Manual local API check: `GET /api/diseases/20` returned the verified maize
   guidance; the potato late blight endpoint returned the exact PPQS formulation
   and per-hectare rate; the chatbot calculated 2 acres as 0.81 ha and returned
   2,023.43 g with the label citation and safety details.
+- Read-only knowledge audit: all 38 model classes remain mapped with detail
+  rows; 31 application-rate rows, 27 provenance failures.
 - Starlette emitted the existing warning that `httpx` in `TestClient` is
   deprecated in favor of `httpx2`.
 
