@@ -53,7 +53,8 @@ The 38 classes cover Apple, Blueberry, Cherry, Corn (maize), Grape, Orange, Peac
      "20261129_tomato_early_blight_tnau_guidance.sql",
      "20261129_tomato_late_blight_tnau_guidance.sql",
      "20261129_tomato_leaf_mold_uconn_guidance.sql",
-     "20261129_tomato_septoria_tnau_guidance.sql"
+     "20261129_tomato_septoria_tnau_guidance.sql",
+     "20261129_prediction_confidence_metadata.sql"
    )
    foreach ($migration in $migrations) {
      psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f "database\migrations\$migration"

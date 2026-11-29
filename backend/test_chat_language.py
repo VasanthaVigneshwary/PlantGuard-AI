@@ -28,6 +28,7 @@ def test_chat_accepts_tamil_language_and_responds_in_tamil(monkeypatch):
             "disease": "Tomato Late Blight",
             "confidence": 9.37,
             "disease_id": 1,
+            "diagnosis_accepted": True,
             "language": "ta",
         },
     )
@@ -84,7 +85,7 @@ def test_tamil_chat_routes_common_question_variants_to_specific_branches(monkeyp
         ("எப்படி சிகிச்சை செய்வது?", "சிகிச்சை"),
         ("எப்படி தடுப்பது?", "தடுப்பு"),
         ("இந்த நோய் என்ன?", "நோய்"),
-        ("2 ஏக்கருக்கு எவ்வளவு மருந்து வேண்டும்?", "ஏக்கர்"),
+        ("2 ஏக்கருக்கு எவ்வளவு மருந்து வேண்டும்?", "வீதம்"),
     ]
 
     for message, expected_fragment in cases:
@@ -96,6 +97,7 @@ def test_tamil_chat_routes_common_question_variants_to_specific_branches(monkeyp
                 "disease": "Tomato Late Blight",
                 "confidence": 9.37,
                 "disease_id": 1,
+                "diagnosis_accepted": True,
                 "language": "ta",
             },
         )
@@ -115,15 +117,39 @@ def test_upload_localizes_dynamic_explanation_for_tamil(monkeypatch):
         },
     )
 
+    disease_source = (
+        "https://agritech.tnau.ac.in/crop_protection/tomato_diseases.html",
+        True, "Tomato disease guide", "Tamil Nadu Agricultural University", None,
+        "2026-11-29", "Description and disease profile", "verified",
+    )
+    symptom_source = (
+        "https://agritech.tnau.ac.in/crop_protection/tomato_diseases.html",
+        True, "Tomato disease guide", "Tamil Nadu Agricultural University", None,
+        "2026-11-29", "Disease symptoms", "verified",
+    )
+    rate_source = "https://agritech.tnau.ac.in/crop_protection/tomato_diseases.html"
+    disease_record = (
+        1, "Tomato Late Blight", "Tomato",
+        "Late blight can spread quickly under cool and humid conditions. Early observation and proper plant care can help reduce further spread.",
+        disease_source[0], disease_source[1], *disease_source[2:],
+    )
+    treatment_record = (
+        1, "Copper fungicide", "Fungicide", "Treat with proper fungicide", "Use as directed", "Wear protection",
+        2, "Foliar spray", "L/acre", 1.5, "per acre", "Verify current product label.",
+        rate_source, True, "Tomato disease guide", "Tamil Nadu Agricultural University", None,
+        "2026-11-29", "Treatment guidance", "verified",
+        rate_source, True, "Tomato disease guide", "Tamil Nadu Agricultural University", None,
+        "2026-11-29", "Application rate", "verified", "Copper formulation",
+    )
     monkeypatch.setattr(
         plant,
         "get_disease_details_by_prediction",
         lambda prediction: {
-            "disease": (1, "Tomato Late Blight", "Tomato", "Late blight can spread quickly under cool and humid conditions. Early observation and proper plant care can help reduce further spread."),
-            "symptoms": [(1, "Dark leaf lesions", "Leaf lesions appear on leaves"), (2, "Fruit lesions", "Fruit rot may occur")],
-            "causes": [(1, "High humidity", "High humidity favors spread")],
-            "treatments": [(1, "Copper fungicide", "Fungicide", "Treat with proper fungicide", "Use as directed", "Wear protection", [(1, "Foliar spray", "L/acre", 1.5, "acre", "Source: TNAU Agritech Portal. Verify current product label and local approval before use.")])],
-            "prevention": [(1, "Good air circulation", "Improve spacing")],
+            "disease": disease_record,
+            "symptoms": [(1, "Dark leaf lesions", "Leaf lesions appear on leaves", *symptom_source), (2, "Fruit lesions", "Fruit rot may occur", *symptom_source)],
+            "causes": [(1, "High humidity", "High humidity favors spread", *symptom_source)],
+            "treatments": [treatment_record],
+            "prevention": [(1, "Good air circulation", "Improve spacing", *symptom_source)],
         },
     )
 

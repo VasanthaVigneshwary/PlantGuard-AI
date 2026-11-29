@@ -46,25 +46,31 @@ const onlySourcedForDisease = (items, diseaseId) =>
     : [];
 
 export function getDisplayableDiseaseGuidance(result) {
-  if (result?.confidence_tier && result.confidence_tier !== "HIGH_CONFIDENCE") {
-    return { about: null, symptoms: [], causes: [], treatments: [], prevention: [] };
-  }
-  if (result?.diagnosis_suppressed === true) {
-    return { about: null, symptoms: [], causes: [], treatments: [], prevention: [] };
-  }
   const diseaseId = result?.disease?.id;
   if (!Number.isInteger(diseaseId) || diseaseId <= 0) {
     return { about: null, symptoms: [], causes: [], treatments: [], prevention: [] };
   }
 
   const disease = result.disease;
+  const candidateOnly = result?.diagnosis_accepted === false
+    || result?.diagnosis_suppressed === true
+    || result?.is_uncertain === true
+    || result?.uncertain === true
+    || result?.confidence_tier === "LOW_CONFIDENCE_OOD"
+    || result?.confidence_tier === "MODERATE_AMBIGUOUS";
+  const verifiedTreatments = onlySourcedForDisease(result.treatments, diseaseId)
+    .map((item) => ({ ...item, application_rates: onlySourcedForDisease(item.application_rates, diseaseId) }));
+  const candidateTreatments = verifiedTreatments
+    .filter((item) => /cultural|non.?chemical|sanitation|cultural control/i.test(item.type || ""))
+    .map((item) => ({ ...item, application_rates: [] }));
+
   return {
     about: hasTrustedDiseaseSource(disease, diseaseId) ? disease.description : null,
     symptoms: onlySourcedForDisease(result.symptoms, diseaseId),
     causes: onlySourcedForDisease(result.causes, diseaseId),
-    treatments: result.is_healthy || result.is_uncertain || result.uncertain
+    treatments: result.is_healthy
       ? []
-      : onlySourcedForDisease(result.treatments, diseaseId),
+      : candidateOnly ? candidateTreatments : verifiedTreatments,
     prevention: onlySourcedForDisease(result.prevention, diseaseId),
   };
 }

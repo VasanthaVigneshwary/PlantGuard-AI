@@ -1,6 +1,7 @@
 """Database-isolated tests for the plant upload API."""
 
 import os
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 import sys
@@ -115,6 +116,7 @@ class PlantApiTests(unittest.TestCase):
             response = self.client.post("/api/chat", json={
                 "message": "How much treatment for 2 acres?",
                 "disease_id": 1,
+                "diagnosis_accepted": True,
                 "language": "en",
             })
 
@@ -123,6 +125,19 @@ class PlantApiTests(unittest.TestCase):
         self.assertIn("does not include a usable acreage-based application rate", payload["response"])
         self.assertNotIn("1.5", payload["response"])
         self.assertEqual(payload["sources"], [])
+
+    def test_chat_blocks_dosage_for_unconfirmed_model_candidate(self):
+        with patch("routes.plant.get_disease_details", return_value=None):
+            response = self.client.post("/api/chat", json={
+                "message": "How much treatment for 2 acres?",
+                "disease_id": 7,
+                "diagnosis_accepted": False,
+                "language": "en",
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("candidate is unconfirmed", response.json()["response"])
+        self.assertEqual(response.json()["sources"], [])
 
     def test_chat_converts_acres_for_verified_per_hectare_label_rate(self):
         disease = (4, "Potato Late Blight", "Potato", None, None, False, None, None, None, None, None, None)
@@ -152,11 +167,13 @@ class PlantApiTests(unittest.TestCase):
             response = self.client.post("/api/chat", json={
                 "message": "How much for 2 acres?",
                 "disease_id": 4,
+                "diagnosis_accepted": True,
                 "language": "en",
             })
             hectare_response = self.client.post("/api/chat", json={
                 "message": "How much product for 1 hectare?",
                 "disease_id": 4,
+                "diagnosis_accepted": True,
                 "language": "en",
             })
 
@@ -472,13 +489,39 @@ class PredictionPersistenceTests(unittest.TestCase):
                 crop_name="Apple",
                 disease_id=None,
                 confidence=90.35,
+                confidence_tier="HIGH_CONFIDENCE",
+                diagnosis_accepted=True,
+                is_healthy=False,
+                confidence_margin=0.35,
+                class_id="class_00",
+                canonical_key="apple_scab",
             )
 
         self.assertEqual(prediction_id, 24)
         self.assertEqual(cursor.execute.call_args_list[0].args[1], ("Apple",))
         insert_values = cursor.execute.call_args_list[1].args[1]
         self.assertEqual(insert_values[:4], (3, 8, None, 0.9035))
+        self.assertEqual(insert_values[7:13], ("HIGH_CONFIDENCE", True, False, 0.35, "class_00", "apple_scab"))
         connection.commit.assert_called_once()
+
+    def test_history_returns_persisted_uncertainty_metadata(self):
+        connection = Mock()
+        cursor = Mock()
+        connection.cursor.return_value = cursor
+        cursor.fetchall.return_value = [(
+            35, 0.4332, "/api/history/images/example.jpg", "efficientnet_v2_s",
+            datetime(2026, 11, 29), "Corn", "Corn Gray Leaf Spot", 7,
+            "LOW_CONFIDENCE_OOD", False, False, 0.0675, "class_07", "corn_gray_leaf_spot",
+        )]
+
+        with patch.object(database_service, "get_connection", return_value=connection):
+            history = database_service.get_prediction_history(user_id=9)
+
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["confidence"], 43.32)
+        self.assertEqual(history[0]["confidence_tier"], "LOW_CONFIDENCE_OOD")
+        self.assertFalse(history[0]["diagnosis_accepted"])
+        self.assertEqual(history[0]["class_id"], "class_07")
 
     def test_known_disease_uses_its_database_crop_mapping(self):
         connection = Mock()

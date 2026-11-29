@@ -317,6 +317,7 @@ interface HistoryItem {
   image_url?: string | null;
   confidence_tier?: "HIGH_CONFIDENCE" | "MODERATE_AMBIGUOUS" | "LOW_CONFIDENCE_OOD" | null;
   diagnosis_accepted?: boolean | null;
+  is_healthy?: boolean | null;
 }
 
 interface VoiceRecognitionEvent {
@@ -1057,6 +1058,8 @@ export default function Home() {
   const [historyDeleteCandidate, setHistoryDeleteCandidate] = useState<HistoryItem | null>(null);
   const [historyDeleteBusy, setHistoryDeleteBusy] = useState(false);
   const [viewedHistory, setViewedHistory] = useState<HistoryItem | null>(null);
+  const [viewedHistoryDetails, setViewedHistoryDetails] = useState<DirectoryDiseaseDetails | null>(null);
+  const [viewedHistoryDetailsErrorId, setViewedHistoryDetailsErrorId] = useState<number | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMessage, setChatMessage] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
@@ -1155,6 +1158,22 @@ export default function Home() {
       .finally(() => { if (active) setDirectoryDetailsLoading(false); });
     return () => { active = false; };
   }, [directoryDisease]);
+
+  useEffect(() => {
+    if (!viewedHistory?.disease_id) {
+      return;
+    }
+    let active = true;
+    fetch(`${API_BASE_URL}/api/diseases/${viewedHistory.disease_id}`)
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || data.error || data.id !== viewedHistory.disease_id) throw new Error("History guidance unavailable");
+        return data as DirectoryDiseaseDetails;
+      })
+      .then((data) => { if (active) { setViewedHistoryDetails(data); setViewedHistoryDetailsErrorId(null); } })
+      .catch(() => { if (active) setViewedHistoryDetailsErrorId(viewedHistory.disease_id); })
+    return () => { active = false; };
+  }, [viewedHistory?.id, viewedHistory?.disease_id]);
 
   useEffect(() => {
     if (!anonymousSessionReady) {
@@ -1947,6 +1966,7 @@ export default function Home() {
           disease: result?.disease.name || undefined,
           confidence: result?.confidence ?? undefined,
           disease_id: result?.disease.id ?? undefined,
+          diagnosis_accepted: result?.diagnosis_accepted ?? undefined,
           language: responseLanguage,
         }),
       });
@@ -2115,7 +2135,9 @@ export default function Home() {
     : null;
 
   const noVerifiedGuidance = getGuidanceUnavailableMessage(language);
-  const differentialGuidance = result ? getDifferentialGuidance(result.top_predictions) : [];
+  const differentialGuidance = result && result.diagnosis_suppressed !== true
+    ? getDifferentialGuidance(result.top_predictions)
+    : [];
   const diagnosisDisclaimer = language === "ta"
     ? "இது ஒரு AI மாதிரி கணிப்பு மட்டுமே; உறுதிப்படுத்தப்பட்ட நோய் கண்டறிதல் அல்ல."
     : "This is an AI model prediction, not a confirmed diagnosis.";
@@ -2126,6 +2148,18 @@ export default function Home() {
     treatments: directoryDetails.treatments,
     prevention: directoryDetails.prevention,
   }) : null;
+  const viewedHistoryGuidance = viewedHistoryDetails && viewedHistory && viewedHistoryDetails.id === viewedHistory.disease_id
+    ? getDisplayableDiseaseGuidance({
+        disease: viewedHistoryDetails,
+        symptoms: viewedHistoryDetails.symptoms,
+        causes: viewedHistoryDetails.causes,
+        treatments: viewedHistoryDetails.treatments,
+        prevention: viewedHistoryDetails.prevention,
+        diagnosis_accepted: viewedHistory.diagnosis_accepted === true,
+        is_healthy: viewedHistory.is_healthy === true,
+        confidence_tier: viewedHistory.confidence_tier,
+      })
+    : null;
 
   const confidence = result
     ? Math.max(
@@ -2659,7 +2693,7 @@ export default function Home() {
 
                 </div>
 
-                {result.top_predictions && result.top_predictions.length > 0 && (
+                {result.diagnosis_suppressed !== true && result.top_predictions && result.top_predictions.length > 0 && (
                   <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
                     <h3 className="text-lg font-bold text-slate-900">
                       {t.topModelPredictions}
@@ -2720,6 +2754,13 @@ export default function Home() {
                 <p className="mt-3 text-xs text-sky-900">{language === "ta" ? "ஒப்பீடு மட்டும்; உறுதிப்படுத்தப்பட்ட நோயறிதல் அல்ல. ஆதாரங்கள்:" : "Comparison only; not a confirmed diagnosis. Sources:"} {comparison.sources.map((source, index) => <span key={source}>{index > 0 ? ", " : " "}<a href={source} target="_blank" rel="noreferrer" className="underline">{index + 1}</a></span>)}</p>
               </section>
             ))}
+            {result.diagnosis_accepted === false && (
+              <div role="note" className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm font-medium leading-6 text-amber-950">
+                {language === "ta"
+                  ? `கீழே உள்ள சரிபார்க்கப்பட்ட விவரங்கள் ${diseaseData.disease} என்ற உறுதிப்படுத்தப்படாத மாதிரி வேட்பாளருக்கானவை. சிகிச்சைக்கு முன் நோயை உறுதிப்படுத்தவும். பூச்சிக்கொல்லி மற்றும் அளவு வழிகாட்டல் வழங்கப்படாது.`
+                  : `The verified details below describe only the unconfirmed model candidate, ${diseaseData.disease}. Confirm the disease before treatment. Pesticide instructions and rates are withheld.`}
+              </div>
+            )}
             {!diseaseInfo.about && diseaseInfo.symptoms.length === 0 && diseaseInfo.causes.length === 0 && diseaseInfo.treatment.length === 0 && diseaseInfo.prevention.length === 0 && (
               <div role="status" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950">
                 {result.knowledge_status === "unavailable"
@@ -2739,7 +2780,7 @@ export default function Home() {
                   </h3>
                 </div>
 
-                {diseaseInfo.about && <p className="mt-5 leading-7 text-slate-600">{diseaseInfo.about}</p>}
+                {diseaseInfo.about ? <p className="mt-5 leading-7 text-slate-600">{diseaseInfo.about}</p> : <p className="mt-5 text-sm text-slate-500">{noVerifiedGuidance}</p>}
                 {diseaseInfo.about && <SourceCitation source={result.disease.source} language={language} />}
               </div>
 
@@ -2769,7 +2810,7 @@ export default function Home() {
                         </div>
                       </li>
                     )
-                  ) : null}
+                  ) : <li className="text-sm text-slate-500">{noVerifiedGuidance}</li>}
                 </ul>
               </div>
 
@@ -2793,7 +2834,7 @@ export default function Home() {
                         <SourceCitation source={cause.source} language={language} />
                       </div>
                     </li>
-                  )) : null}
+                  )) : <li className="text-sm text-slate-500">{noVerifiedGuidance}</li>}
                 </ul>
               </div>
 
@@ -2852,6 +2893,7 @@ export default function Home() {
                       )}
                     </div>
                   ))}
+                  {diseaseInfo.treatment.length === 0 && <p className="text-sm text-slate-500">{noVerifiedGuidance}</p>}
 
                 </div>
               </div>
@@ -2882,7 +2924,7 @@ export default function Home() {
                         </div>
                       </li>
                     )
-                  ) : null}
+                  ) : <li className="text-sm text-slate-500">{noVerifiedGuidance}</li>}
                 </ul>
               </div>
 
@@ -3390,6 +3432,7 @@ export default function Home() {
                         <div>
                           <h3 className="text-lg font-bold text-slate-900">{item.disease_name}</h3>
                           <p className="mt-1 text-sm text-slate-600">{item.crop_name}</p>
+                          {item.diagnosis_accepted !== true && <p className="mt-1 text-xs font-bold text-amber-800">{language === "ta" ? "உறுதிப்படுத்தப்படாத மாதிரி வேட்பாளர்" : "Unconfirmed model candidate"}</p>}
                         </div>
                         <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">
                           {t.modelConfidence}: {item.confidence === null ? "—" : `${item.confidence.toFixed(2)}%`}
@@ -3421,6 +3464,16 @@ export default function Home() {
                 <div><dt className="text-xs text-slate-500">{t.modelConfidence}</dt><dd className="font-semibold">{viewedHistory.confidence === null ? "—" : `${viewedHistory.confidence.toFixed(2)}%`}</dd></div>
                 <div><dt className="text-xs text-slate-500">{t.historyTitle}</dt><dd>{viewedHistory.created_at ? new Date(viewedHistory.created_at).toLocaleString(language === "ta" ? "ta-IN" : "en-US") : "—"}</dd></div>
               </dl>
+              {viewedHistory.diagnosis_accepted !== true && <p role="note" className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">{language === "ta" ? "இது உறுதிப்படுத்தப்படாத மாதிரி வேட்பாளர். சிகிச்சைக்கு முன் நோயை உறுதிப்படுத்தவும்; பூச்சிக்கொல்லி அளவுகள் வழங்கப்படாது." : "This is an unconfirmed model candidate. Confirm the disease before treatment; pesticide rates are withheld."}</p>}
+              {viewedHistory.disease_id && viewedHistoryDetails?.id !== viewedHistory.disease_id && viewedHistoryDetailsErrorId !== viewedHistory.disease_id && <p role="status" className="mt-4 text-sm text-slate-600">{t.directoryDetailsLoading}</p>}
+              {viewedHistory.disease_id && viewedHistoryDetailsErrorId === viewedHistory.disease_id && <p role="alert" className="mt-4 text-sm text-amber-800">{t.directoryDetailsUnavailable}</p>}
+              {viewedHistoryDetails && viewedHistoryGuidance && <div className="mt-5 space-y-5 border-t border-slate-200 pt-5">
+                <section><h3 className="font-bold">{t.aboutCondition}</h3><p className="mt-1 text-sm text-slate-700">{viewedHistoryGuidance.about || t.directoryDetailsUnavailable}</p>{viewedHistoryGuidance.about && <SourceCitation source={viewedHistoryDetails.source} language={language} />}</section>
+                <section><h3 className="font-bold">{t.commonSymptoms}</h3>{viewedHistoryGuidance.symptoms.length ? <ul className="mt-1 list-disc pl-5 text-sm">{viewedHistoryGuidance.symptoms.map((item) => <li key={item.id}>{item.name}{item.description ? ` — ${item.description}` : ""}<SourceCitation source={item.source} language={language} /></li>)}</ul> : <p className="mt-1 text-sm text-slate-500">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold">{t.possibleCauses}</h3>{viewedHistoryGuidance.causes.length ? <ul className="mt-1 list-disc pl-5 text-sm">{viewedHistoryGuidance.causes.map((item) => <li key={item.id}>{item.name}{item.description ? ` — ${item.description}` : ""}<SourceCitation source={item.source} language={language} /></li>)}</ul> : <p className="mt-1 text-sm text-slate-500">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold">{t.treatment}</h3>{viewedHistoryGuidance.treatments.length ? viewedHistoryGuidance.treatments.map((item) => <div key={item.id} className="mt-2 text-sm"><p className="font-semibold">{item.name}{item.type ? ` (${item.type})` : ""}</p>{item.description && <p>{item.description}</p>}{item.instructions && <p className="mt-1"><strong>{language === "ta" ? "வழிமுறைகள்:" : "Instructions:"}</strong> {item.instructions}</p>}{item.precautions && <p className="mt-1"><strong>{language === "ta" ? "ஜாக்கிரதைகள்:" : "Precautions:"}</strong> {item.precautions}</p>}<SourceCitation source={item.source} language={language} />{item.application_rates.length > 0 && <ul className="mt-2 list-disc rounded-lg bg-orange-50 p-3 pl-7">{item.application_rates.map((rate: PredictionResult["treatments"][number]["application_rates"][number]) => <li key={rate.id}><strong>{language === "ta" ? "பொருள் / கலவை:" : "Product / formulation:"}</strong> {rate.product_formulation}; <strong>{language === "ta" ? "பயன்பாட்டு அளவு:" : "Application rate:"}</strong> {rate.rate ?? "Not specified"} {rate.measurement_unit}{rate.basis ? ` (${rate.basis})` : ""}{rate.application_method ? `; ${rate.application_method}` : ""}<SourceCitation source={rate.source} language={language} /></li>)}</ul>}</div>) : <p className="mt-1 text-sm text-slate-500">{t.directoryDetailsUnavailable}</p>}</section>
+                <section><h3 className="font-bold">{t.preventionTips}</h3>{viewedHistoryGuidance.prevention.length ? <ul className="mt-1 list-disc pl-5 text-sm">{viewedHistoryGuidance.prevention.map((item) => <li key={item.id}>{item.title}{item.description ? ` — ${item.description}` : ""}<SourceCitation source={item.source} language={language} /></li>)}</ul> : <p className="mt-1 text-sm text-slate-500">{t.directoryDetailsUnavailable}</p>}</section>
+              </div>}
               <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t.guidanceAvailabilityNote}</p>
             </Modal>
           )}

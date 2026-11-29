@@ -242,8 +242,8 @@ class CorePredictionContractTests(unittest.TestCase):
         self.assertEqual(body["score_type"], "uncalibrated_model_score")
         self.assertTrue(body["uncertain"])
         self.assertTrue(body["is_uncertain"])
-        self.assertEqual(len(body["top_predictions"]), 3)
-        self.assertTrue(all({"class", "display_name", "score"} <= item.keys() for item in body["top_predictions"]))
+        self.assertEqual(body["top_predictions"], [])
+        self.assertEqual(body["top_k_candidates"], [])
         inference.assert_called_once()
         self.assertEqual(inference.call_args.kwargs.get("top_k"), 3)
 

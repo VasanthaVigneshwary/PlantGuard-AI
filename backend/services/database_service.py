@@ -696,7 +696,21 @@ def get_disease_details(disease_id):
         connection.close()
 
 
-def save_prediction(crop_id, disease_id, confidence, image_url=None, model_version="efficientnet_v2_s", user_id=None, crop_name=None):
+def save_prediction(
+    crop_id,
+    disease_id,
+    confidence,
+    image_url=None,
+    model_version="efficientnet_v2_s",
+    user_id=None,
+    crop_name=None,
+    confidence_tier=None,
+    diagnosis_accepted=False,
+    is_healthy=False,
+    confidence_margin=None,
+    class_id=None,
+    canonical_key=None,
+):
     """Save a raw model score; the legacy API accepts and returns percentages."""
     score_percentage = float(confidence)
     if not 0 <= score_percentage <= 100:
@@ -732,8 +746,9 @@ def save_prediction(crop_id, disease_id, confidence, image_url=None, model_versi
         cursor.execute(
             """
                 INSERT INTO predictions
-                    (user_id, crop_id, disease_id, confidence, image_url, model_version, created_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    (user_id, crop_id, disease_id, confidence, image_url, model_version, created_at,
+                     confidence_tier, diagnosis_accepted, is_healthy, confidence_margin, class_id, canonical_key)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING id;
             """,
             (
@@ -744,6 +759,12 @@ def save_prediction(crop_id, disease_id, confidence, image_url=None, model_versi
                 image_url,
                 model_version,
                 datetime.now(timezone.utc).replace(tzinfo=None),
+                confidence_tier,
+                bool(diagnosis_accepted),
+                bool(is_healthy),
+                confidence_margin,
+                class_id,
+                canonical_key,
             ),
         )
         prediction_id = cursor.fetchone()[0]
@@ -768,7 +789,13 @@ def get_prediction_history(user_id, limit=20):
                 p.created_at,
                 c.name AS crop_name,
                 d.name AS disease_name,
-                d.id AS disease_id
+                d.id AS disease_id,
+                p.confidence_tier,
+                p.diagnosis_accepted,
+                p.is_healthy,
+                p.confidence_margin,
+                p.class_id,
+                p.canonical_key
             FROM predictions p
             LEFT JOIN crops c ON p.crop_id = c.id
             LEFT JOIN diseases d ON p.disease_id = d.id
@@ -788,7 +815,13 @@ def get_prediction_history(user_id, limit=20):
                 "created_at": r[4].isoformat() if r[4] is not None else None,
                 "crop_name": r[5] or "Unknown",
                 "disease_name": r[6] or "Unknown",
-                "disease_id": r[7]
+                "disease_id": r[7],
+                "confidence_tier": r[8],
+                "diagnosis_accepted": bool(r[9]),
+                "is_healthy": bool(r[10]),
+                "confidence_margin": r[11],
+                "class_id": r[12],
+                "canonical_key": r[13],
             })
         return history
     finally:

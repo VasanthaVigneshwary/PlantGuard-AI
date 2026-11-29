@@ -77,6 +77,7 @@ class ChatRequest(BaseModel):
     disease: str | None = None
     confidence: float | None = None
     disease_id: int | None = None
+    diagnosis_accepted: bool | None = None
     language: str | None = "en"
 
 
@@ -112,6 +113,14 @@ def lookup_disease_knowledge(prediction: str, expected_crop: str | None = None):
             logger.error("Knowledge lookup returned crop mismatch: expected %s, got %s", expected_crop, disease_data["disease"][2])
             return None, "crop_mismatch"
     return disease_data, "available" if disease_data is not None else "no_verified_record"
+
+
+def row_has_verified_source(row, indices):
+    """Validate provenance on a knowledge row, treating missing fields as unverified."""
+    try:
+        return is_verified_guidance_record(*[row[index] for index in indices])
+    except (IndexError, TypeError):
+        return False
 
 
 TAMIL_TEXT_MAP = {
@@ -589,12 +598,15 @@ async def upload_plant_image(
         disease_id = disease[0]
         disease_name = disease[1]
         crop_name = disease[2]
-        description = disease[3]
+        description = disease[3] if row_has_verified_source(disease, (5, 4, 6, 7, 9, 10, 11)) else None
 
         treatments = {}
         for row in disease_data["treatments"]:
             treatment_id = row[0]
             if treatment_id not in treatments:
+                treatment_source = source_details_from_row(row, (12, 14, 15, 16, 17, 18))
+                if treatment_source is None or not row_has_verified_source(row, (13, 12, 14, 15, 17, 18, 19)):
+                    continue
                 treatments[treatment_id] = {
                     "id": row[0],
                     "name": row[1],
@@ -604,14 +616,18 @@ async def upload_plant_image(
                     "precautions": row[5],
                     "source_url": row[12] if len(row) > 12 else None,
                     "verified": bool(row[13]) if len(row) > 13 else False,
-                    "source": source_details_from_row(row, (12, 14, 15, 16, 17, 18)),
+                    "source": treatment_source,
                     "disease_id": disease_id,
                     "application_rates": []
                 }
 
             if len(row) > 6 and row[6] is not None:
                 rate_source = source_details_from_row(row, (20, 22, 23, 24, 25, 26))
-                if rate_source is None or not row[28]:
+                if (
+                    rate_source is None
+                    or not row_has_verified_source(row, (21, 20, 22, 23, 25, 26, 27))
+                    or not row[28]
+                ):
                     continue
                 treatments[treatment_id]["application_rates"].append({
                     "id": row[6],
@@ -632,14 +648,17 @@ async def upload_plant_image(
         symptoms_list = [
             {"id": s[0], "name": s[1], "description": s[2], "source_url": s[3] if len(s) > 3 else None, "verified": bool(s[4]) if len(s) > 4 else False, "source": source_details_from_row(s, (3, 5, 6, 7, 8, 9)), "disease_id": disease_id}
             for s in disease_data["symptoms"]
+            if row_has_verified_source(s, (4, 3, 5, 6, 8, 9, 10))
         ]
         causes_list = [
             {"id": c[0], "name": c[1], "description": c[2], "source_url": c[3] if len(c) > 3 else None, "verified": bool(c[4]) if len(c) > 4 else False, "source": source_details_from_row(c, (3, 5, 6, 7, 8, 9)), "disease_id": disease_id}
             for c in disease_data["causes"]
+            if row_has_verified_source(c, (4, 3, 5, 6, 8, 9, 10))
         ]
         prevention_list = [
             {"id": p[0], "title": p[1], "description": p[2], "source_url": p[3] if len(p) > 3 else None, "verified": bool(p[4]) if len(p) > 4 else False, "source": source_details_from_row(p, (3, 5, 6, 7, 8, 9)), "disease_id": disease_id}
             for p in disease_data["prevention"]
+            if row_has_verified_source(p, (4, 3, 5, 6, 8, 9, 10))
         ]
     else:
         # Honest fallback if a class is not yet monograph-seeded
@@ -654,13 +673,13 @@ async def upload_plant_image(
 
     diagnosis_accepted = bool(result.get("diagnosis_accepted", not result.get("is_uncertain", False)))
     if not diagnosis_accepted:
-        # Candidate labels remain available for recapture guidance, while any
-        # disease-specific advice is withheld until the prediction clears its gate.
-        description = None
-        treatments = {}
-        symptoms_list = []
-        causes_list = []
-        prevention_list = []
+        # Keep source-verified reference facts explicitly tied to the candidate,
+        # but never expose pesticide guidance or application rates for it.
+        treatments = {
+            treatment_id: {**treatment, "application_rates": []}
+            for treatment_id, treatment in treatments.items()
+            if re.search(r"cultural|non.?chemical|sanitation|cultural control", treatment.get("type") or "", re.IGNORECASE)
+        }
 
     # Save a permanent copy for the prediction history image endpoint.
     extension_map = {"JPEG": ".jpg", "JPG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
@@ -691,6 +710,12 @@ async def upload_plant_image(
                 image_url=saved_image_url,
                 model_version="efficientnet_v2_s",
                 user_id=user_id,
+                confidence_tier=result.get("confidence_tier"),
+                diagnosis_accepted=diagnosis_accepted,
+                is_healthy=bool(result.get("is_healthy", False)),
+                confidence_margin=result.get("confidence_margin"),
+                class_id=result.get("class_id"),
+                canonical_key=result.get("canonical_key"),
             )
         except Exception:
             logger.exception("Prediction history could not be saved")
@@ -766,8 +791,8 @@ async def upload_plant_image(
         "knowledge_status": knowledge_lookup_status,
         "history_saved": prediction_id is not None,
         "history_warning": history_warning,
-        "top_predictions": result.get("top_predictions", []),
-        "top_k_candidates": result.get("top_predictions", []),
+        "top_predictions": [] if result.get("diagnosis_suppressed", not diagnosis_accepted) else result.get("top_predictions", []),
+        "top_k_candidates": [] if result.get("diagnosis_suppressed", not diagnosis_accepted) else result.get("top_predictions", []),
         "disease": {
             "id": disease_id,
             "name": disease_name,
@@ -981,6 +1006,15 @@ async def chat_with_plant_assistant(request: ChatRequest):
     if any(keyword in lower_message for keyword in acreage_keywords) or re.search(
         r"\b\d+(?:\.\d+)?\s*ha\b", lower_message
     ):
+        if request.diagnosis_accepted is False or (
+            request.disease_id is not None and request.diagnosis_accepted is not True
+        ):
+            response = (
+                "இந்தப் படத்தின் நோய் அடையாளம் உறுதிப்படுத்தப்படவில்லை. சிகிச்சை அல்லது அளவை கணக்கிடுவதற்கு முன் வேளாண் நிபுணரிடம் நோயை உறுதிப்படுத்தவும்."
+                if language == "ta"
+                else "This image's disease candidate is unconfirmed. Confirm the disease with a qualified agricultural expert before calculating or applying any treatment."
+            )
+            return chat_payload(response)
         if disease_context is None:
             if language == "ta":
                 response = "ஏக்கர் அடிப்படையில் சிகிச்சை அளவை கணக்கிடுவதற்கு தற்போதைய நோய் சூழல் தேவை. படத்தை பதிவேற்றவும் அல்லது நோயை குறிப்பிடவும்."
