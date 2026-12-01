@@ -15,7 +15,7 @@ import {
   getGuidanceUnavailableMessage,
 } from "../lib/disease-guidance.mjs";
 import { getCropDiseaseLabel, getModelScoreBand, hasDisplayablePrediction as canDisplayPrediction, isAcceptedDiseasePrediction } from "../lib/prediction-display.mjs";
-import { Badge, Button, Card, ConfirmationDialog, Modal, Navbar } from "../components/ui";
+import { Button, ConfirmationDialog, Modal, Navbar } from "../components/ui";
 import { getAnonymousUserId } from "../lib/anonymous-session.mjs";
 import {
   Activity,
@@ -462,8 +462,11 @@ const translations: Record<Language, Record<string, string>> = {
     heroBadge: "AI-powered plant health detection",
     heroCTA: "Scan a Leaf",
     heroSecondary: "How It Works →",
-    heroMain: "A clearer look at every leaf.",
-    heroSubtitle: "Explore AI-assisted leaf screening, then review source-checked crop guidance when it is available.",
+    heroBenefitScreen: "AI-assisted leaf screening",
+    heroBenefitGuidance: "Crop guidance with trusted sources",
+    heroBenefitHistory: "Keep a record of your scans",
+    heroMain: "A healthier harvest starts with a closer look.",
+    heroSubtitle: "Spot possible signs on a leaf, understand what the scan sees, and explore practical crop guidance backed by trusted sources.",
     faqTitle: "Frequently asked questions",
     faqHistoryQuestion: "Will I need to create an account?",
     faqHistoryAnswer: "No. Plant Guard AI creates an anonymous browser ID for your history. Clearing browser storage or changing devices may make saved records inaccessible.",
@@ -502,7 +505,6 @@ const translations: Record<Language, Record<string, string>> = {
     guidance: "Guidance",
     detectedCondition: "Detected Condition",
     healthyResult: "No disease detected — the leaf may be healthy.",
-    possibleHealthyCrop: "Possible healthy leaf from:",
     healthyResultNote: "This model cannot confirm that a leaf is healthy. If you can still see symptoms, try another clear photo or ask a qualified agricultural expert.",
     uncertainResult: "No reliable prediction available",
     predictionCandidate: "Possible model prediction",
@@ -737,8 +739,11 @@ const translations: Record<Language, Record<string, string>> = {
     heroBadge: "AI-ஆல் இயக்கப்படும் தாவர ஆரோக்கிய கண்டறிதல்",
     heroCTA: "இலையைப் படமெடு",
     heroSecondary: "இது எப்படி வேலை செய்கிறது →",
-    heroMain: "ஒவ்வொரு இலையையும் தெளிவாகக் கவனியுங்கள்.",
-    heroSubtitle: "AI உதவியுடன் இலைப் படத்தைப் பரிசோதித்து, சரிபார்க்கப்பட்ட பயிர் வழிகாட்டல் கிடைத்தால் பாருங்கள்.",
+    heroBenefitScreen: "AI உதவியுடன் இலைப் பரிசோதனை",
+    heroBenefitGuidance: "நம்பகமான ஆதாரங்களுடன் பயிர் வழிகாட்டல்",
+    heroBenefitHistory: "உங்கள் பரிசோதனைகளைச் சேமியுங்கள்",
+    heroMain: "ஆரோக்கியமான அறுவடைக்கு ஒரு நெருக்கமான பார்வை.",
+    heroSubtitle: "இலையில் தென்படும் அறிகுறிகளைப் புரிந்துகொண்டு, பரிசோதனை முடிவுகளை அறிந்து, நம்பகமான ஆதாரங்களுடன் பயிர் வழிகாட்டலைப் பாருங்கள்.",
     faqTitle: "அடிக்கடி கேட்கப்படும் கேள்விகள்",
     faqHistoryQuestion: "கணக்கு உருவாக்க வேண்டுமா?",
     faqHistoryAnswer: "வேண்டாம். வரலாற்றிற்காக Plant Guard AI உலாவியில் அநாமதேய அடையாளத்தை உருவாக்குகிறது. உலாவித் தரவை அழித்தால் அல்லது சாதனத்தை மாற்றினால் சேமித்த பதிவுகளை அணுக முடியாமல் போகலாம்.",
@@ -777,7 +782,6 @@ const translations: Record<Language, Record<string, string>> = {
     guidance: "வழிகாட்டல்",
     detectedCondition: "கண்டறியப்பட்ட நிலை",
     healthyResult: "நோய் கண்டறியப்படவில்லை — இலை ஆரோக்கியமாக இருக்கலாம்.",
-    possibleHealthyCrop: "ஆரோக்கியமாக இருக்கக்கூடிய இலை:",
     healthyResultNote: "இந்த மாதிரி இலை ஆரோக்கியமானது என்பதை உறுதிப்படுத்த முடியாது. அறிகுறிகள் தொடர்ந்து தெரிந்தால், தெளிவான மற்றொரு படத்தை முயற்சிக்கவும் அல்லது தகுதியான வேளாண் நிபுணரிடம் ஆலோசனை பெறவும்.",
     uncertainResult: "நம்பகமான கணிப்பு கிடைக்கவில்லை",
     predictionCandidate: "சாத்தியமான மாதிரி கணிப்பு",
@@ -2380,31 +2384,38 @@ export default function Home() {
               <Button variant="secondary" onClick={() => scrollToSection("how-it-works")}>{t.heroSecondary}</Button>
             </div>
             <div className="pg-hero-points" aria-label={t.guidanceAvailabilityNote}>
-              <span><i aria-hidden="true" />{t.modelClassesSummary}</span>
-              <span><i aria-hidden="true" />{t.verifiedOnly}</span>
-              <span><i aria-hidden="true" />{t.fieldLimitSummary}</span>
+              <span><i aria-hidden="true" />{t.heroBenefitScreen}</span>
+              <span><i aria-hidden="true" />{t.heroBenefitGuidance}</span>
+              <span><i aria-hidden="true" />{t.heroBenefitHistory}</span>
             </div>
           </div>
-          <Card className="pg-hero-card">
-            <div className="pg-hero-art">
-              <Image
-                src="/plant-guard-seedling.jpg"
-                alt=""
-                width={2688}
-                height={1792}
-                sizes="(max-width: 760px) 100vw, 48vw"
-                priority
-                className="pg-hero-seedling"
-              />
-              <div className="pg-hero-photo-shade" aria-hidden="true" />
-              <div className="pg-hero-art-label"><span className="pg-hero-kicker-dot" aria-hidden="true" />{t.heroBadge}</div>
-              <div className="pg-hero-brand" aria-label="Plant Guard AI">
-                <Leaf size={23} strokeWidth={1.7} aria-hidden="true" />
-                <span>Plant Guard <i>AI</i></span>
-              </div>
-              <div className="pg-hero-visual-caption">{t.verifiedOnly} <span aria-hidden="true">·</span> {t.modelClassesSummary}</div>
-            </div>
-          </Card>
+          <div className="pg-hero-plant-scene" aria-hidden="true">
+            <div className="pg-hero-sunlight" />
+            <svg className="pg-hero-plant" viewBox="0 0 560 620" role="presentation" focusable="false">
+              <defs>
+                <linearGradient id="pg-stem" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#416b3f"/><stop offset=".5" stopColor="#79a64e"/><stop offset="1" stopColor="#b3c974"/></linearGradient>
+                <linearGradient id="pg-leaf-light" x1="0" y1="1" x2=".9" y2="0"><stop stopColor="#397345"/><stop offset=".48" stopColor="#69a650"/><stop offset="1" stopColor="#b6cf73"/></linearGradient>
+                <linearGradient id="pg-leaf-shade" x1=".1" y1="1" x2=".9" y2="0"><stop stopColor="#315d3b"/><stop offset=".58" stopColor="#568949"/><stop offset="1" stopColor="#9bbd61"/></linearGradient>
+                <radialGradient id="pg-soil" cx="50%" cy="25%"><stop stopColor="#846044"/><stop offset=".48" stopColor="#62452f"/><stop offset="1" stopColor="#423426"/></radialGradient>
+                <filter id="pg-leaf-shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".2"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              </defs>
+              <ellipse className="pg-hero-soil-shadow" cx="282" cy="527" rx="220" ry="44" />
+              <g className="pg-hero-soil">
+                <path d="M34 501 C97 467 160 483 218 493 C286 506 370 473 434 485 C476 493 510 502 530 519 C474 543 405 551 331 548 C231 545 111 554 48 533Z" fill="url(#pg-soil)"/>
+                <path d="M38 502 C132 475 181 499 245 504 C329 511 412 480 524 506" fill="none" stroke="#a07a51" strokeWidth="5" strokeLinecap="round" opacity=".62"/>
+                <g className="pg-soil-grain" fill="#c49a69" opacity=".5"><circle cx="92" cy="516" r="3"/><circle cx="146" cy="505" r="2"/><circle cx="192" cy="526" r="3"/><circle cx="371" cy="515" r="2.5"/><circle cx="422" cy="500" r="3"/><circle cx="473" cy="523" r="2"/><circle cx="293" cy="533" r="2"/></g>
+              </g>
+              <g className="pg-hero-sprout">
+                <path className="pg-hero-stem" d="M281 510 C280 450 289 394 278 334 C269 284 265 236 284 174" fill="none" stroke="url(#pg-stem)" strokeWidth="13" strokeLinecap="round" pathLength="1"/>
+                <g className="pg-hero-leaf pg-hero-leaf--lower-left" filter="url(#pg-leaf-shadow)"><path d="M279 426 C223 416 172 380 157 327 C210 322 264 352 279 426Z" fill="url(#pg-leaf-shade)"/><path d="M275 421 C236 394 202 363 167 335" fill="none" stroke="#bbcf89" strokeWidth="3" opacity=".78"/><path d="M236 390 L224 361 M253 403 L245 374 M213 373 L193 368" fill="none" stroke="#b4c97b" strokeWidth="1.5" opacity=".58"/></g>
+                <g className="pg-hero-leaf pg-hero-leaf--lower-right" filter="url(#pg-leaf-shadow)"><path d="M283 460 C332 429 382 424 422 449 C392 492 336 508 283 460Z" fill="url(#pg-leaf-light)"/><path d="M290 462 C336 459 375 454 414 450" fill="none" stroke="#d2df9c" strokeWidth="3" opacity=".72"/><path d="M329 459 L345 439 M355 456 L372 442 M379 453 L391 443" fill="none" stroke="#c6d68e" strokeWidth="1.5" opacity=".58"/></g>
+                <g className="pg-hero-leaf pg-hero-leaf--upper-left" filter="url(#pg-leaf-shadow)"><path d="M277 342 C224 325 195 289 194 244 C242 246 275 280 277 342Z" fill="url(#pg-leaf-light)"/><path d="M274 337 C245 304 222 278 201 250" fill="none" stroke="#d0df9a" strokeWidth="3" opacity=".75"/><path d="M249 308 L247 280 M263 323 L267 297 M232 291 L216 289" fill="none" stroke="#c2d68a" strokeWidth="1.5" opacity=".6"/></g>
+                <g className="pg-hero-leaf pg-hero-leaf--upper-right" filter="url(#pg-leaf-shadow)"><path d="M281 294 C315 244 365 219 410 231 C393 280 346 311 281 294Z" fill="url(#pg-leaf-shade)"/><path d="M287 291 C329 269 367 246 405 234" fill="none" stroke="#c6d88d" strokeWidth="3" opacity=".74"/><path d="M330 270 L326 244 M350 259 L350 236 M371 249 L378 233" fill="none" stroke="#bfd184" strokeWidth="1.5" opacity=".58"/></g>
+                <g className="pg-hero-leaf pg-hero-leaf--crown" filter="url(#pg-leaf-shadow)"><path d="M284 190 C254 150 254 106 280 70 C309 108 311 152 284 190Z" fill="url(#pg-leaf-light)"/><path d="M284 183 C282 145 281 113 280 78" fill="none" stroke="#e0e9ae" strokeWidth="3" opacity=".8"/><path d="M282 148 L268 127 M283 132 L296 112 M281 111 L270 96" fill="none" stroke="#d2df9c" strokeWidth="1.5" opacity=".62"/></g>
+              </g>
+            </svg>
+            <div className="pg-hero-scene-wordmark"><Leaf size={21} strokeWidth={1.7} /><span>Plant Guard <i>AI</i></span></div>
+          </div>
         </div>
       </section>
 
@@ -2750,7 +2761,6 @@ export default function Home() {
 
             </div>
 
-            {/* INFO CARDS */}
             {result.diagnosis_accepted === false && (
               <div role="note" className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm font-medium leading-6 text-amber-950">
                 {language === "ta"
@@ -3466,7 +3476,7 @@ export default function Home() {
             <Modal title={t.historyRecordDetails} onClose={() => setViewedHistory(null)}>
               {viewedHistory.image_url && <PrivateHistoryImage imagePath={viewedHistory.image_url} anonymousUserId={anonymousUserId} alt={viewedHistory.diagnosis_accepted === true && viewedHistory.is_healthy !== true ? `${viewedHistory.crop_name} disease prediction image` : "Unconfirmed prediction image"} width={640} height={440} className="mb-4 max-h-72 w-full rounded-xl bg-slate-50 object-contain" />}
               <dl className="grid gap-3 sm:grid-cols-2">
-                {viewedHistory.is_healthy !== true && viewedHistory.crop_name && viewedHistory.disease_name && <>
+              {viewedHistory.is_healthy !== true && viewedHistory.crop_name && viewedHistory.disease_name && <>
                   <div><dt className="text-xs text-slate-500">{t.cropLabel}</dt><dd className="font-semibold">{viewedHistory.crop_name}</dd></div>
                   <div><dt className="text-xs text-slate-500">{t.diseaseLabel}</dt><dd className="font-semibold">{viewedHistory.disease_name}</dd></div>
                 </>}
