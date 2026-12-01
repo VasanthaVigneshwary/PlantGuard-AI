@@ -2164,7 +2164,7 @@ export default function Home() {
         treatment: displayableDiseaseGuidance.treatments,
         prevention: displayableDiseaseGuidance.prevention,
       }
-    : null;
+    : { about: null, symptoms: [], causes: [], treatment: [], prevention: [] };
 
   const noVerifiedGuidance = getGuidanceUnavailableMessage(language);
   const diagnosisDisclaimer = language === "ta"
